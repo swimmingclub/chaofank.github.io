@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One Sho(o)t Bar ステージメーカー</title>
+<style>
+  @font-face { font-family: "TMW"; src: url("../timemachine-wa-web.woff") format("woff"); font-display: swap; }
+  button, input, select, textarea { font-family: inherit; }
+  :root { --bg:#0b0612; --panel:#170d22; --line:#3a2448; --cream:#ffebcb; --neon:#ff4f9a; --cyan:#4be6e2; --amber:#ffb24a; --muted:#a58fb0; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--cream); font:14px/1.5 "TMW", system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  header { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; letter-spacing:.04em; }
+  header h1 span { color:var(--neon); }
+  header a { color:var(--muted); text-decoration:none; font-size:12px; }
+  header .grow { flex:1; }
+  main { max-width:1100px; margin:0 auto; padding:10px 12px 40px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:10px 0; }
+  label.f { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); }
+  label.f b { color:var(--cream); font-weight:600; min-width:44px; display:inline-block; text-align:right; }
+  input[type=text] { background:#0f0818; color:var(--cream); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:14px; width:220px; }
+  input[type=range] { accent-color: var(--neon); width:140px; }
+  button { background:#24142f; color:var(--cream); border:1px solid var(--line); border-radius:10px; padding:7px 11px; font-size:13px; cursor:pointer; }
+  select { background:#24142f; color:var(--cream); border:1px solid var(--line); border-radius:10px; padding:7px 11px; font-size:13px; cursor:pointer; }
+  button:hover { border-color:var(--neon); }
+  button.on { background:var(--neon); border-color:var(--neon); color:#1a0710; font-weight:700; }
+  button.big { font-size:15px; padding:9px 16px; font-weight:700; }
+  button.play { background:linear-gradient(90deg,#ff4f9a,#ffb24a); color:#1a0710; border:none; }
+  #wrap { overflow-x:auto; overflow-y:hidden; border:1px solid var(--line); border-radius:12px; background:#100818; touch-action:pan-x; }
+  #cv { display:block; touch-action:none; position:sticky; left:0; }
+  #spacer { height:1px; }
+  .hint { color:var(--muted); font-size:12px; }
+  #sel { min-height:38px; }
+  #result { font-weight:700; min-height:22px; }
+  .ok { color:var(--cyan); } .bad { color:#ff6b6b; } .meh { color:var(--amber); }
+  button.share { background:linear-gradient(90deg,#4be6e2,#8a7dff); color:#0b0612; border:none; }
+  .modal { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(7,4,12,.75); }
+  .modal.show { display:flex; }
+  .modal .box { width:min(94vw,520px); max-height:88dvh; overflow:auto; background:var(--panel); border:1px solid var(--neon); border-radius:16px; padding:16px; box-shadow:0 0 40px rgba(255,79,154,.3); }
+  .modal h2 { margin:0 0 8px; font-size:18px; }
+  .modal .id { font:800 30px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing:.12em; color:var(--amber); text-align:center; margin:8px 0; }
+  .tabs2 { display:flex; gap:6px; margin:6px 0 10px; flex-wrap:wrap; align-items:center; }
+  .tabs2 button.on { background:var(--neon); color:#1a0710; border-color:var(--neon); font-weight:700; }
+  .st { display:flex; gap:10px; align-items:center; background:#0f0818; border:1px solid var(--line); border-radius:12px; padding:8px 10px; margin-bottom:8px; }
+  .st .t { flex:1; min-width:0; }
+  .st .t b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .st .t small { color:var(--muted); font-size:11px; }
+  .st button { padding:6px 10px; }
+  #tools .grp { color:var(--muted); font-size:11px; margin:0 2px 0 8px; }
+  #tools .grp:first-child { margin-left:0; }
+  .kbd { font:11px ui-monospace,Consolas,monospace; color:var(--muted); }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--neon); color:#1a0710; padding:8px 16px; border-radius:20px; font-weight:700; opacity:0; transition:opacity .3s; pointer-events:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>One Sho(o)t Bar <span>ステージメーカー</span></h1>
+  <div class="grow"></div>
+  <button class="share" id="browseTop">🌐 みんなのステージ</button>
+  <a href="../">← ゲームへ</a>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <label class="f">ステージ名 <input type="text" id="name" maxlength="24" placeholder="名もなきカウンター"></label>
+    </div>
+    <div class="row">
+      <label class="f">長さ <input type="range" id="len" min="0" max="1000" step="1"><b id="lenV"></b></label>
+      <label class="f">すべり具合 <input type="range" id="fric" min="0" max="1" step="0.01"><b id="fricV"></b></label>
+      <label class="f">投げる力 <input type="range" id="range" min="5" max="800" step="1"><b id="rangeV"></b></label>
+    </div>
+  </div>
+
+  <div class="row">
+    <button id="undo" title="元に戻す (Ctrl+Z)">↶ 戻す</button><button id="redo" title="やり直す (Ctrl+Y)">↷ やり直す</button>
+    <label class="f"><input type="checkbox" id="snap"> 0.5mごとにそろえる</label>
+    <span style="flex:1"></span>
+    <span class="kbd">Delete 消す ・ Ctrl+D 複製 ・ ←→ 少し動かす (Shiftで大きく)</span>
+  </div>
+  <div class="row" id="tools">
+    <span class="grp">基本</span>
+    <button data-tool="move" class="on">✋ 選ぶ・動かす</button>
+    <button data-tool="shape">⛰ 形 (坂・くぼみ)</button>
+    <button data-tool="gap">✂️ 切れ目</button>
+    <button data-tool="patch">💧 水びたし・ベタベタ</button>
+    <span class="grp">じゃま</span>
+    <button data-tool="bottle">🍾 ボトル</button>
+    <button data-tool="salary">👔 台パン男</button>
+    <button data-tool="cat">🐈 ねこ</button>
+    <button data-tool="fan">🌀 扇風機</button>
+    <button data-tool="belt">⏩ ベルトコンベア</button>
+    <span class="grp">飛ぶ</span>
+    <button data-tool="spring">🔩 バネ</button>
+    <button data-tool="tramp">🤸 トランポリン</button>
+    <span class="grp">人</span>
+    <button data-tool="barman">🤵 バーテンダー</button>
+    <button data-tool="cannon">🙌 おぼん返しおじさん</button>
+    <span class="grp">飾り</span>
+    <button data-tool="deco">✨ 飾り</button>
+    <select id="decoKind" style="display:none">
+      <option value="candle">🕯 キャンドル</option><option value="liquor">🥃 お酒</option><option value="light">💡 ライトアップ</option>
+      <option value="arrow">➡ 矢印</option><option value="sign">🪧 看板 (文字)</option><option value="plant">🪴 観葉植物</option><option value="heart">💗 ネオンハート</option>
+    </select>
+    <button data-tool="wall">🖼 壁 (ポスター・看板・照明・棚)</button>
+    <select id="wallKind" style="display:none">
+      <option value="poster">🖼 ポスター (写真・文字)</option><option value="sign">🪧 ネオン看板 (文字)</option><option value="light">💡 壁の照明</option><option value="shelf">🍾 棚</option>
+    </select>
+    <button data-tool="erase">🧽 消す</button>
+    <span style="flex:1"></span>
+    <button id="zoomOut">－</button><button id="zoomIn">＋</button><button id="fit" title="全体を見る">⤢ 全体</button>
+  </div>
+  <div class="hint" id="toolHint"></div>
+  <div id="wrap"><canvas id="cv"></canvas><div id="spacer"></div></div>
+  <div class="card" id="sel"></div>
+
+  <div class="card">
+    <div class="row">
+      <label class="f">テストの力 <input type="range" id="power" min="0.06" max="1" step="0.01" value="0.4"><b id="powerV"></b></label>
+      <label class="f">角度 <input type="range" id="angle" min="-14" max="60" step="1" value="1"><b id="angleV"></b></label>
+      <button class="big" id="test">🍷 テスト投げ</button>
+      <button id="findPow" title="今の角度で、あの人に届く力を自動でさがします">🔍 届く力をさがす</button>
+      <span class="hint">滑っている間、画面を長押しすると念力ブレーキ (少しだけ)</span>
+    </div>
+    <div id="result"></div>
+  </div>
+
+  <div class="row">
+    <button class="big play" id="play">▶ このステージで遊ぶ</button>
+    <button class="big share" id="upload">🌐 みんなに公開する</button>
+    <button class="big" id="copy">🔗 遊べるURLをコピー</button>
+    <div class="grow" style="flex:1"></div>
+    <select id="loadSel"><option value="">ステージを読み込む…</option></select>
+    <button id="clear">まっさらにする</button>
+  </div>
+  <p class="hint">「みんなに公開する」と、ステージIDが発行されて「みんなのステージ」に並びます（公開する前に、テスト投げで一度あの人に届かせてください）。URLを送るだけでも遊べます。編集中の内容はこのブラウザに自動で保存されます。</p>
+</main>
+<div class="modal" id="upModal"><div class="box">
+  <h2>🌐 みんなに公開する</h2>
+  <div id="upForm">
+    <div class="row"><label class="f">ステージ名 <input type="text" id="upName" maxlength="24"></label></div>
+    <div class="row"><label class="f">作った人 <input type="text" id="upAuthor" maxlength="12" placeholder="名無し"></label></div>
+    <p class="hint" id="upCheck"></p>
+    <div class="row"><button class="big share" id="upSend">公開する</button><button id="upCancel">やめる</button></div>
+  </div>
+  <div id="upDone" style="display:none">
+    <p>公開しました! ステージIDはこちら:</p>
+    <div class="id" id="upId"></div>
+    <div class="row"><button class="big" id="upCopy">🔗 URLをコピー</button><a id="upX" target="_blank" rel="noopener"><button class="big">𝕏 でシェア</button></a><button id="upClose">閉じる</button></div>
+  </div>
+  <p class="hint" id="upMsg"></p>
+</div></div>
+<div class="modal" id="brModal"><div class="box">
+  <h2>🌐 みんなのステージ</h2>
+  <div class="tabs2">
+    <button data-l="new" class="on">🆕 新着</button><button data-l="hot">🔥 人気</button>
+    <span style="flex:1"></span>
+    <input type="text" id="brId" maxlength="6" placeholder="ステージID" style="width:110px;text-transform:uppercase"><button id="brGo">さがす</button>
+  </div>
+  <div id="brList"></div>
+  <p class="hint" id="brMsg"></p>
+  <div class="row"><button id="brMore" style="display:none">もっと見る</button><span style="flex:1"></span><button id="brClose">閉じる</button></div>
+</div></div>
+<div id="toast"></div>
+<script>
+(function () {
+  "use strict";
+  // ------------------------------------------------------------ stage data (mirrors StageDef.cs)
+  const STEP = 0.05, G = 18, BREAK = 8.0, HOP = 4.5, TOPPLE = 110, ROCK = 90, ROCK_IMPACT = 4, EDGE = 0.05, REF_FRIC = 5, FLOOR = -1.05;
+  const GOAL_HALF = 0.55, PERFECT = 0.05;
+  const BRAKE_DECEL = 3, BRAKE_BUDGET = 0.5;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const WALL = ["poster", "sign", "light", "shelf"], MAX_IMG = 16000;
+  const WALL_NAME = { poster: "🖼 ポスター", sign: "🪧 ネオン看板", light: "💡 壁の照明", shelf: "🍾 棚" };
+  const DECO = ["candle", "liquor", "light", "arrow", "sign", "plant", "heart"];
+  const DECO_NAME = { candle: "🕯 キャンドル", liquor: "🥃 お酒", light: "💡 ライトアップ", arrow: "➡ 矢印", sign: "🪧 看板", plant: "🪴 観葉植物", heart: "💗 ネオンハート" };
+  const DECO_COL = ["#ff4f9a", "#4be6e2", "#ffb24a", "#a873ff", "#73ff80", "#fff5e6"];
+  const r2 = v => Math.round(v * 100) / 100;
+
+  // stages 3 and on: the same JSON the game has built in
+  const MORE = [{"name": "台パン常連", "len": 15, "crush": 14, "range": 30, "salary": [{"x": 12.6, "period": 1.9, "phase": 0}], "hero": 0.85, "fric": 5}, {"name": "つるつるの夜", "len": 24, "crush": 23, "range": 28, "patches": [{"x0": 3, "x1": 18, "fric": 1.2}, {"x0": 21, "x1": 24, "fric": 9}], "hero": 0.85, "fric": 5}, {"name": "ボトルを越えて", "len": 16, "crush": 15, "range": 30, "pts": [{"x": 0, "h": 0}, {"x": 3.5, "h": 0}, {"x": 5.5, "h": 0.6}, {"x": 5.75, "h": 0}, {"x": 16, "h": 0}], "bottles": [6.6], "patches": [{"x0": 11.8, "x1": 16, "fric": 9}], "hero": 0.85, "fric": 5}, {"name": "向かい風", "len": 18, "crush": 17, "range": 50, "fans": [{"x0": 6, "x1": 12, "acc": -6}], "belts": [{"x0": 13, "x1": 15, "acc": 4}], "patches": [{"x0": 14.8, "x1": 18, "fric": 9}], "hero": 0.85, "fric": 5}, {"name": "ねこの通り道", "len": 17, "crush": 16, "range": 33, "cats": [{"x0": 7, "x1": 11, "period": 3}], "hero": 0.85, "fric": 5}, {"name": "切れ目を越えて", "len": 22, "crush": 21, "range": 42, "pts": [{"x": 0, "h": 0}, {"x": 7, "h": 0}, {"x": 8.5, "h": 0.55}, {"x": 8.8, "h": 0.468}, {"x": 9.9, "h": 0}, {"x": 22, "h": 0}], "gaps": [{"x0": 8.8, "x1": 9.6}], "patches": [{"x0": 18.8, "x1": 22, "fric": 9}], "hero": 0.85, "fric": 5}, {"name": "坂の上のふたり", "len": 28, "hero": 0.85, "crush": 26.5, "range": 40, "pts": [{"x": 0, "h": 2.5}, {"x": 3, "h": 2.5}, {"x": 10, "h": 0}, {"x": 16, "h": 0}, {"x": 20, "h": 1.2}, {"x": 28, "h": 1.2}], "fric": 5, "patches": [{"x0": 26.0, "x1": 28, "fric": 10}]}, {"name": "バネで崖のぼり", "len": 18, "hero": 0.85, "crush": 16.5, "range": 30, "fric": 5, "pts": [{"x": 0, "h": 0}, {"x": 3, "h": 0}, {"x": 3.5, "h": -0.03}, {"x": 4.0, "h": -0.117}, {"x": 4.5, "h": -0.247}, {"x": 5.0, "h": -0.4}, {"x": 5.5, "h": -0.553}, {"x": 6.0, "h": -0.683}, {"x": 6.5, "h": -0.77}, {"x": 7.0, "h": -0.8}, {"x": 10.4, "h": -0.8}, {"x": 11.4, "h": 1.4}, {"x": 12.03, "h": 1.366}, {"x": 12.65, "h": 1.268}, {"x": 13.28, "h": 1.122}, {"x": 13.9, "h": 0.95}, {"x": 14.53, "h": 0.778}, {"x": 15.15, "h": 0.632}, {"x": 15.78, "h": 0.534}, {"x": 16.4, "h": 0.5}, {"x": 18, "h": 0.5}], "springs": [{"x": 10.0, "pow": 10}], "patches": [{"x0": 14.5, "x1": 18, "fric": 10}]}, {"name": "ジェットコースター", "len": 28, "hero": 0.85, "crush": 26.5, "range": 38, "fric": 5, "pts": [{"x": 0, "h": 2.2}, {"x": 4.5, "h": 2.2}, {"x": 5.0, "h": 2.179}, {"x": 5.5, "h": 2.12}, {"x": 6.0, "h": 2.027}, {"x": 6.5, "h": 1.909}, {"x": 7.0, "h": 1.778}, {"x": 7.5, "h": 1.644}, {"x": 8.0, "h": 1.52}, {"x": 8.5, "h": 1.416}, {"x": 9.0, "h": 1.337}, {"x": 9.5, "h": 1.287}, {"x": 10.0, "h": 1.266}, {"x": 10.5, "h": 1.27}, {"x": 11.0, "h": 1.29}, {"x": 11.5, "h": 1.317}, {"x": 12.0, "h": 1.34}, {"x": 12.5, "h": 1.348}, {"x": 13.0, "h": 1.333}, {"x": 13.5, "h": 1.286}, {"x": 14.0, "h": 1.205}, {"x": 14.5, "h": 1.091}, {"x": 15.0, "h": 0.948}, {"x": 15.5, "h": 0.784}, {"x": 16.0, "h": 0.609}, {"x": 16.5, "h": 0.434}, {"x": 17.0, "h": 0.274}, {"x": 17.5, "h": 0.137}, {"x": 18.0, "h": 0.032}, {"x": 18.5, "h": -0.035}, {"x": 19.0, "h": -0.063}, {"x": 19.5, "h": -0.054}, {"x": 20.0, "h": -0.014}, {"x": 20.5, "h": 0.046}, {"x": 21.0, "h": 0.117}, {"x": 21.5, "h": 0.188}, {"x": 22.0, "h": 0.247}, {"x": 22.5, "h": 0.286}, {"x": 23.0, "h": 0.3}, {"x": 28, "h": 0.3}], "patches": [{"x0": 24, "x1": 28, "fric": 10}]}, {"name": "最後の一杯", "len": 45, "crush": 43.5, "range": 70, "pts": [{"x": 0, "h": 0}, {"x": 24.02, "h": 0}, {"x": 24.68, "h": -0.4}, {"x": 45, "h": -0.4}], "belts": [{"x0": 3, "x1": 8, "acc": 5}], "patches": [{"x0": 10, "x1": 16, "fric": 1.5}, {"x0": 40, "x1": 45, "fric": 9}], "gaps": [{"x0": 24, "x1": 24.7}], "fans": [{"x0": 27, "x1": 32, "acc": -3}], "cats": [{"x0": 34, "x1": 37, "period": 3}], "hero": 0.85, "fric": 5}];
+  // decorations of the story stages (same as the game's StageDef.DecoFor)
+  const DECO_FOR = [[{"k": "sign", "x": 2.6, "c": 0, "t": "One Sho(o)t Bar"}, {"k": "candle", "x": 4.2, "c": 2}, {"k": "liquor", "x": 5.4, "c": 3}, {"k": "candle", "x": 7.0, "c": 2}, {"k": "liquor", "x": 8.6, "c": 1}, {"k": "candle", "x": 10.2, "c": 2}, {"k": "heart", "x": 12.6, "c": 0}, {"k": "arrow", "x": 9.6, "c": 0, "d": 1}], [{"k": "sign", "x": 3.0, "c": 2, "t": "この坂の向こうに"}, {"k": "arrow", "x": 5.0, "c": 2, "d": 1}, {"k": "candle", "x": 8.0, "c": 2}, {"k": "light", "x": 13.0, "c": 3}, {"k": "plant", "x": 15.5, "c": 4}, {"k": "candle", "x": 18.5, "c": 2}, {"k": "liquor", "x": 21.5, "c": 1}, {"k": "heart", "x": 25.4, "c": 0}], [{"k": "candle", "x": 2.4, "c": 2}, {"k": "liquor", "x": 4.0, "c": 4}, {"k": "candle", "x": 6.0, "c": 2}, {"k": "sign", "x": 9.6, "c": 2, "t": "台パン注意!"}, {"k": "liquor", "x": 11.8, "c": 2}, {"k": "light", "x": 12.7, "c": 2}, {"k": "heart", "x": 14.4, "c": 0}], [{"k": "sign", "x": 2.2, "c": 1, "t": "水びたし注意"}, {"k": "light", "x": 5.5, "c": 1}, {"k": "light", "x": 10.5, "c": 1}, {"k": "light", "x": 15.5, "c": 1}, {"k": "arrow", "x": 18.6, "c": 1, "d": 1}, {"k": "plant", "x": 19.8, "c": 4}, {"k": "candle", "x": 21.6, "c": 2}, {"k": "heart", "x": 23.4, "c": 0}], [{"k": "liquor", "x": 1.8, "c": 4}, {"k": "arrow", "x": 2.8, "c": 2, "d": 1}, {"k": "light", "x": 6.6, "c": 2}, {"k": "sign", "x": 8.8, "c": 0, "t": "飛びこえて!"}, {"k": "candle", "x": 10.8, "c": 2}, {"k": "liquor", "x": 12.4, "c": 3}, {"k": "heart", "x": 15.4, "c": 0}], [{"k": "sign", "x": 4.4, "c": 1, "t": "強風注意"}, {"k": "plant", "x": 7.2, "c": 4}, {"k": "plant", "x": 10.4, "c": 4}, {"k": "arrow", "x": 13.4, "c": 2, "d": 1}, {"k": "arrow", "x": 14.4, "c": 2, "d": 1}, {"k": "candle", "x": 16.0, "c": 2}, {"k": "heart", "x": 17.4, "c": 0}], [{"k": "candle", "x": 2.6, "c": 2}, {"k": "sign", "x": 5.2, "c": 2, "t": "ねこ横断中"}, {"k": "light", "x": 9.0, "c": 4}, {"k": "plant", "x": 12.2, "c": 4}, {"k": "candle", "x": 13.8, "c": 2}, {"k": "liquor", "x": 15.0, "c": 3}, {"k": "heart", "x": 16.4, "c": 0}], [{"k": "sign", "x": 4.6, "c": 0, "t": "ジャンプ!"}, {"k": "arrow", "x": 6.2, "c": 0, "d": 1}, {"k": "arrow", "x": 7.6, "c": 0, "d": 1}, {"k": "light", "x": 9.2, "c": 0}, {"k": "candle", "x": 12.6, "c": 2}, {"k": "liquor", "x": 15.0, "c": 1}, {"k": "candle", "x": 17.4, "c": 2}, {"k": "liquor", "x": 19.6, "c": 3}, {"k": "heart", "x": 21.4, "c": 0}], [{"k": "sign", "x": 2.4, "c": 3, "t": "下り坂"}, {"k": "arrow", "x": 4.6, "c": 3, "d": 1}, {"k": "candle", "x": 11.0, "c": 2}, {"k": "light", "x": 13.0, "c": 3}, {"k": "candle", "x": 15.0, "c": 2}, {"k": "arrow", "x": 17.4, "c": 3, "d": 1}, {"k": "plant", "x": 21.6, "c": 4}, {"k": "candle", "x": 23.6, "c": 2}, {"k": "heart", "x": 27.4, "c": 0}], [{"k": "sign", "x": 1.8, "c": 2, "t": "バネで崖のぼり"}, {"k": "arrow", "x": 4.0, "c": 2, "d": 1}, {"k": "candle", "x": 6.2, "c": 2}, {"k": "light", "x": 10.0, "c": 2}, {"k": "arrow", "x": 9.2, "c": 0, "d": 1}, {"k": "plant", "x": 12.4, "c": 4}, {"k": "liquor", "x": 14.4, "c": 3}, {"k": "candle", "x": 15.6, "c": 2}, {"k": "heart", "x": 17.4, "c": 0}], [{"k": "sign", "x": 1.6, "c": 1, "t": "ジェットコースター"}, {"k": "arrow", "x": 3.8, "c": 1, "d": 1}, {"k": "light", "x": 7.5, "c": 3}, {"k": "candle", "x": 10.0, "c": 2}, {"k": "light", "x": 13.5, "c": 1}, {"k": "candle", "x": 16.5, "c": 2}, {"k": "light", "x": 19.5, "c": 3}, {"k": "plant", "x": 22.0, "c": 4}, {"k": "candle", "x": 24.6, "c": 2}, {"k": "liquor", "x": 25.6, "c": 1}, {"k": "heart", "x": 27.4, "c": 0}], [{"k": "sign", "x": 1.8, "c": 0, "t": "最後の一杯"}, {"k": "arrow", "x": 4.2, "c": 2, "d": 1}, {"k": "arrow", "x": 6.4, "c": 2, "d": 1}, {"k": "light", "x": 11.5, "c": 1}, {"k": "light", "x": 14.5, "c": 1}, {"k": "candle", "x": 18.5, "c": 2}, {"k": "arrow", "x": 22.4, "c": 0, "d": 1}, {"k": "light", "x": 24.35, "c": 0}, {"k": "plant", "x": 28.0, "c": 4}, {"k": "plant", "x": 31.0, "c": 4}, {"k": "sign", "x": 33.0, "c": 2, "t": "ねこ横断中"}, {"k": "liquor", "x": 38.4, "c": 3}, {"k": "candle", "x": 40.2, "c": 2}, {"k": "liquor", "x": 41.6, "c": 1}, {"k": "light", "x": 43.5, "c": 0}, {"k": "heart", "x": 44.4, "c": 0}]];
+  // story stages rebuilt in the maker (same as the game's StageDef.Replaced)
+  const REPLACED = {"1":{"name":"one sho(o)t bar","len":13.2,"pts":[],"hero":0.85,"crush":12.2,"fric":5,"range":27,"bottles":[],"salary":[],"belts":[],"fans":[],"cats":[],"patches":[],"gaps":[],"deco":[{"k":"sign","x":2.6,"c":0,"t":"One Sho(o)t Bar"},{"k":"candle","x":4.2,"c":2},{"k":"liquor","x":5.4,"c":3},{"k":"candle","x":7,"c":2},{"k":"liquor","x":8.6,"c":1},{"k":"candle","x":10.2,"c":2},{"k":"heart","x":12.6,"c":0},{"k":"arrow","x":9.6,"c":0,"d":1},{"k":"light","x":2.6,"c":0},{"k":"sign","x":9.58,"c":0,"t":"ドラッグでブレーキ"}]},"5":{"name":"ボトルを越えて","len":16,"pts":[{"x":0,"h":0},{"x":3.5,"h":0},{"x":4.68,"h":0.54},{"x":5.88,"h":0.76},{"x":5.97,"h":0.01},{"x":16,"h":0}],"hero":0.85,"crush":15,"fric":5,"range":30,"bottles":[6.6],"salary":[],"belts":[],"fans":[],"cats":[],"patches":[{"x0":11.8,"x1":16,"fric":9}],"gaps":[{"x0":6.87,"x1":8.37}],"deco":[{"k":"liquor","x":1.8,"c":4},{"k":"arrow","x":2.8,"c":2,"d":1},{"k":"light","x":6.6,"c":2},{"k":"sign","x":8.8,"c":0,"t":"飛びこえて!"},{"k":"candle","x":10.8,"c":2},{"k":"liquor","x":12.4,"c":3},{"k":"heart","x":15.4,"c":0}]},"6":{"name":"向かい風","len":18,"pts":[],"hero":0.85,"crush":17,"fric":5,"range":50,"bottles":[],"salary":[],"belts":[{"x0":13,"x1":15,"acc":4}],"fans":[{"x0":6,"x1":12,"acc":-6}],"cats":[],"patches":[{"x0":14.8,"x1":18,"fric":9},{"x0":5.96,"x1":12.99,"fric":1}],"gaps":[],"deco":[{"k":"sign","x":4.4,"c":1,"t":"強風注意"},{"k":"plant","x":7.2,"c":4},{"k":"plant","x":10.4,"c":4},{"k":"arrow","x":13.4,"c":2,"d":1},{"k":"arrow","x":14.4,"c":2,"d":1},{"k":"candle","x":16,"c":2},{"k":"heart","x":17.4,"c":0},{"k":"sign","x":12.58,"c":2,"t":"加速注意"},{"k":"arrow","x":10.35,"c":1,"d":-1},{"k":"arrow","x":7.16,"c":1,"d":-1}]},"7":{"name":"おぼん返しおじさん襲来","len":18.5,"pts":[],"hero":3.16,"crush":17.41,"fric":5,"range":33,"bottles":[],"salary":[],"belts":[],"fans":[{"x0":10.18,"x1":14.69,"acc":-10}],"cats":[],"patches":[{"x0":15.44,"x1":18.5,"fric":12}],"gaps":[],"cannons":[{"x":6.63,"ang":41,"spd":17},{"x":0.34,"ang":23,"spd":16}],"deco":[{"k":"candle","x":2.83,"c":2},{"k":"plant","x":13.28,"c":4},{"k":"candle","x":15.02,"c":2},{"k":"liquor","x":16.32,"c":3},{"k":"heart","x":17.85,"c":0},{"k":"sign","x":7.79,"c":0,"t":"飛ばしすぎます"},{"k":"sign","x":1.26,"c":2,"t":"ほどほどにやります"},{"k":"liquor","x":6.99,"c":0},{"k":"liquor","x":6.28,"c":0},{"k":"liquor","x":5.89,"c":0},{"k":"liquor","x":7.48,"c":0},{"k":"liquor","x":0.78,"c":0},{"k":"arrow","x":2.53,"c":0,"d":-1}]},"8":{"name":"無謀な挑戦","len":42.5,"pts":[{"x":5.43,"h":0.03},{"x":5.63,"h":3.63},{"x":5.77,"h":4.08},{"x":7.25,"h":3.3},{"x":8.62,"h":2.34},{"x":10.03,"h":1.4},{"x":11.77,"h":0.51},{"x":14.4,"h":0.45},{"x":15.81,"h":0.65},{"x":16.75,"h":1.29},{"x":17.44,"h":1.76},{"x":20.66,"h":1.7},{"x":21.25,"h":2.04},{"x":22.56,"h":1.51},{"x":23.89,"h":0.76},{"x":25.68,"h":0.33}],"hero":0.85,"crush":39.68,"fric":5,"range":27,"bottles":[],"salary":[{"x":27.01,"trig":1,"delay":0.15},{"x":28.61,"trig":1,"delay":0.15},{"x":30.21,"trig":1,"delay":0.15},{"x":31.81,"trig":1,"delay":0.15},{"x":33.41,"trig":1,"delay":0.15}],"belts":[{"x0":6.54,"x1":13.56,"acc":6}],"fans":[{"x0":25.36,"x1":35.09,"acc":5}],"cats":[],"patches":[{"x0":37.78,"x1":41.56,"fric":12}],"gaps":[{"x0":3.11,"x1":5.27},{"x0":17.7,"x1":20.66}],"cannons":[{"x":15.75,"ang":46,"spd":11.5}],"wall":[{"k":"poster","x":2.34,"y":3.7,"s":1.5,"c":0,"t":"豚の逆はシャケ"},{"k":"poster","x":26,"y":3.49,"s":1,"c":0,"t":"本日のおすすめ"}],"deco":[{"k":"arrow","x":5.79,"c":0,"d":1},{"k":"arrow","x":7.97,"c":0,"d":1},{"k":"arrow","x":12.3,"c":0,"d":1},{"k":"arrow","x":14.46,"c":0,"d":1},{"k":"plant","x":12.19,"c":0},{"k":"plant","x":15.51,"c":0},{"k":"plant","x":9.62,"c":0},{"k":"plant","x":8.27,"c":0},{"k":"plant","x":6.53,"c":0},{"k":"heart","x":40.61,"c":0},{"k":"heart","x":38.63,"c":0},{"k":"sign","x":37.46,"c":0,"t":"よくやった！"},{"k":"arrow","x":19.41,"c":0,"d":1},{"k":"candle","x":22.01,"c":0},{"k":"candle","x":23.21,"c":0},{"k":"candle","x":24.6,"c":0},{"k":"candle","x":26.44,"c":0},{"k":"candle","x":27.93,"c":0},{"k":"candle","x":29.48,"c":0},{"k":"candle","x":31.03,"c":0},{"k":"candle","x":32.58,"c":0},{"k":"candle","x":34.28,"c":0}]}};
+  function builtin(n) { if (REPLACED[n]) return sanitize(Object.assign({ v: 1 }, JSON.parse(JSON.stringify(REPLACED[n])))); const s = builtinBare(n); s.deco = JSON.parse(JSON.stringify(DECO_FOR[n - 1] || [])); return sanitize(s); }
+  function builtinBare(n) {
+    if (n >= 3 && MORE[n - 3]) return sanitize(Object.assign({ v: 1, bottles: [], barmen: [], salary: [], belts: [], fans: [], cats: [], patches: [], gaps: [], pts: [] }, JSON.parse(JSON.stringify(MORE[n - 3]))));
+    if (n === 2) {
+      const pts = [{ x: 0, h: 0 }];
+      for (let x = -7; x <= 7.001; x += 0.5) pts.push({ x: 13 + x, h: 1.5 * 0.5 * (1 + Math.cos(Math.PI * x / 7)) });
+      pts.push({ x: 26, h: 0 });
+      return { v: 1, name: "坂の向こうのあの人", len: 26, pts, hero: 0.85, crush: 25, fric: 5, range: 58, bottles: [], barmen: [], salary: [], belts: [], fans: [], cats: [], patches: [{ x0: 22.8, x1: 26, fric: 8 }], gaps: [] };
+    }
+    return { v: 1, name: "真夜中のカウンター", len: 13.2, pts: [], hero: 0.85, crush: 12.2, fric: 5, range: 27, bottles: [], barmen: [], salary: [], belts: [], fans: [], cats: [], patches: [], gaps: [] };
+  }
+
+  function sanitize(s) {
+    s.len = clamp(+s.len || 13.2, 6, 400);
+    s.pts = (s.pts || []).slice(0, 200).map(p => ({ x: clamp(+p.x || 0, 0, s.len), h: clamp(+p.h || 0, -1, 6) })).sort((a, b) => a.x - b.x);
+    s.hero = clamp(+s.hero || 0.85, 0.6, s.len - 2);
+    s.crush = clamp(+s.crush || s.len - 1, s.hero + 1.5, s.len - 0.4);
+    s.fric = clamp(+s.fric || 5, 0.5, 12);
+    s.range = clamp(+s.range || 27, 5, 800);
+    s.name = String(s.name || "").slice(0, 24);
+    s.bottles = (s.bottles || []).slice(0, 30).map(x => clamp(+x || 0, 0.3, s.len - 0.3));
+    s.barmen = (s.barmen || []).slice(0, 12).map(x => clamp(+x || 0, 0.3, s.len - 0.3));
+    s.salary = (s.salary || []).slice(0, 12).map(m => ({ x: clamp(+m.x || 0, 0.5, s.len - 0.5), period: clamp(+m.period || 2, 0.8, 6), phase: +m.phase || 0,
+      trig: +m.trig === 1 ? 1 : 0, delay: clamp(m.delay == null ? 0.3 : +m.delay, 0.05, 3) }));
+    s.belts = (s.belts || []).slice(0, 12).map(b => { let a = clamp(+b.x0 || 0, 0, s.len), c = clamp(+b.x1 || 0, 0, s.len); if (c < a) [a, c] = [c, a]; return { x0: a, x1: c, acc: clamp(+b.acc || 6, -30, 30) }; });
+    const rng = (o) => { let a = clamp(+o.x0 || 0, 0, s.len), c = clamp(+o.x1 || 0, 0, s.len); if (c < a) [a, c] = [c, a]; return [a, c]; };
+    s.fans = (s.fans || []).slice(0, 12).map(f => { const [a, c] = rng(f); return { x0: a, x1: c, acc: clamp(f.acc == null ? 5 : +f.acc, -30, 30) }; });
+    s.cats = (s.cats || []).slice(0, 8).map(f => { const [a, c] = rng(f); return { x0: a, x1: c, period: clamp(+f.period || 4, 1, 20) }; });
+    s.gaps = (s.gaps || []).slice(0, 40).map(f => { const [a, c] = rng(f); return { x0: a, x1: Math.max(c, Math.min(s.len, a + 0.1)) }; });
+    s.patches = (s.patches || []).slice(0, 16).map(f => { const [a, c] = rng(f); return { x0: a, x1: c, fric: clamp(+f.fric || 1, 0.2, 20) }; });
+    s.springs = (s.springs || []).slice(0, 20).map(o => ({ x: clamp(+o.x || 0, 0.3, s.len - 0.3), pow: clamp(+o.pow || 6, 2, 16) }));
+    s.tramps = (s.tramps || []).slice(0, 20).map(f => { const [a, c] = rng(f); return { x0: a, x1: Math.max(c, Math.min(s.len, a + 0.3)), bounce: clamp(f.bounce == null ? 0.9 : +f.bounce, 0.3, 1.2) }; });
+    s.cannons = (s.cannons || []).slice(0, 12).map(o => ({ x: clamp(+o.x || 0, 0.3, s.len - 0.3), ang: clamp(o.ang == null ? 40 : +o.ang, 5, 175), spd: clamp(+o.spd || 10, 3, 25) }));
+    let imgs = 0;
+    s.wall = (s.wall || []).slice(0, 30).map(o => {
+      const w = { k: WALL.includes(o.k) ? o.k : "poster", x: clamp(+o.x || 0, 0, s.len), y: clamp(o.y == null ? 4 : +o.y, 1.3, 8.5), s: clamp(o.s == null ? 1 : +o.s, 0.4, 3),
+        c: clamp(Math.round(+o.c || 0), 0, 5), t: String(o.t || "").replace(/[<>]/g, "").slice(0, 24), img: "" };
+      const im = String(o.img || "");
+      if (w.k === "poster" && im && im.length <= MAX_IMG && /^[A-Za-z0-9+/=]+$/.test(im) && imgs < 4) { w.img = im; imgs++; }
+      return w;
+    });
+    s.deco = (s.deco || []).slice(0, 80).map(o => ({ k: DECO.includes(o.k) ? o.k : "candle", x: clamp(+o.x || 0, 0, s.len), c: clamp(Math.round(+o.c || 0), 0, 5),
+      t: String(o.t || "").replace(/[<>]/g, "").slice(0, 16), d: +o.d < 0 ? -1 : 1 }));
+    return s;
+  }
+
+  // the surface: Catmull-Rom (uniform in x) sampled every STEP, exactly like the game
+  let table = null;
+  function profile(x) {
+    const p = S.pts, n = p.length;
+    if (!n) return 0;
+    if (x <= p[0].x) return p[0].h;
+    if (x >= p[n - 1].x) return p[n - 1].h;
+    let k = 0;
+    while (k < n - 2 && x > p[k + 1].x) k++;
+    const p1 = p[k], p2 = p[k + 1], p0 = k > 0 ? p[k - 1] : p1, p3 = k + 2 < n ? p[k + 2] : p2;
+    const span = Math.max(p2.x - p1.x, 1e-4), t = (x - p1.x) / span;
+    const m1 = (p2.h - p0.h) / Math.max(p2.x - p0.x, 1e-4) * span;
+    const m2 = (p3.h - p1.h) / Math.max(p3.x - p1.x, 1e-4) * span;
+    const t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * p1.h + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2.h + (t3 - t2) * m2;
+  }
+  function buildTable() {
+    const n = Math.ceil(S.len / STEP) + 1;
+    table = new Float32Array(n);
+    for (let i = 0; i < n; i++) table[i] = profile(i * STEP);
+  }
+  function H(x) {
+    const f = clamp(x, 0, S.len) / STEP;
+    const i = Math.min(Math.floor(f), table.length - 2);
+    return table[i] + (table[i + 1] - table[i]) * (f - i);
+  }
+  const D = 0.05;
+  const slope = x => (H(x + D) - H(x - D)) / (2 * D);
+  const curv = x => (H(x + D) - 2 * H(x) + H(x - D)) / (D * D);
+  const beltAcc = x => { let a = 0; for (const b of S.belts) if (x >= b.x0 && x <= b.x1) a += b.acc; return a; };
+  const windAcc = x => { let a = 0; for (const f of S.fans) if (x >= f.x0 && x <= f.x1) a += f.acc; return a; };
+  const fricAt = x => { for (const p of S.patches) if (x >= p.x0 && x <= p.x1) return p.fric; return S.fric; };
+  const catIn = (c, t) => ((t * 2 / c.period) % 2 + 2) % 2 < 1;   // out along the front edge (in the path), back along the rear
+  const catX = (c, t) => { const u = (t * 2 / c.period) % 2; return c.x0 + (c.x1 - c.x0) * (u < 1 ? u : 2 - u); };
+  const goalPoints = d => d <= PERFECT ? 100 : Math.round(10 + 85 * Math.pow(1 - clamp(d / GOAL_HALF, 0, 1), 1.6));
+
+  // ------------------------------------------------------------ codes
+  function encode() {
+    const o = { v: 1, name: S.name, len: r2(S.len), pts: S.pts.map(p => ({ x: r2(p.x), h: r2(p.h) })), hero: r2(S.hero), crush: r2(S.crush),
+      fric: r2(S.fric), range: Math.round(S.range), bottles: S.bottles.map(r2), salary: S.salary.map(m => m.trig ? { x: r2(m.x), trig: 1, delay: r2(m.delay) } : { x: r2(m.x), period: r2(m.period), phase: r2(m.phase) }),
+      belts: S.belts.map(b => ({ x0: r2(b.x0), x1: r2(b.x1), acc: r2(b.acc) })),
+      fans: S.fans.map(b => ({ x0: r2(b.x0), x1: r2(b.x1), acc: r2(b.acc) })),
+      cats: S.cats.map(b => ({ x0: r2(b.x0), x1: r2(b.x1), period: r2(b.period) })),
+      patches: S.patches.map(b => ({ x0: r2(b.x0), x1: r2(b.x1), fric: r2(b.fric) })),
+      gaps: S.gaps.map(b => ({ x0: r2(b.x0), x1: r2(b.x1) })) };
+    if (S.barmen.length) o.barmen = S.barmen.map(r2);
+    if (S.springs.length) o.springs = S.springs.map(b => ({ x: r2(b.x), pow: r2(b.pow) }));
+    if (S.tramps.length) o.tramps = S.tramps.map(b => ({ x0: r2(b.x0), x1: r2(b.x1), bounce: r2(b.bounce) }));
+    if (S.cannons.length) o.cannons = S.cannons.map(b => ({ x: r2(b.x), ang: Math.round(b.ang), spd: r2(b.spd) }));
+    if (S.wall.length) o.wall = S.wall.map(b => { const e = { k: b.k, x: r2(b.x), y: r2(b.y), s: r2(b.s), c: b.c }; if ((b.k === "poster" || b.k === "sign") && b.t) e.t = b.t; if (b.img) e.img = b.img; return e; });
+    if (S.deco.length) o.deco = S.deco.map(b => { const e = { k: b.k, x: r2(b.x), c: b.c }; if (b.k === "sign") e.t = b.t; if (b.k === "arrow") e.d = b.d; return e; });
+    const bytes = new TextEncoder().encode(JSON.stringify(o));
+    let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function decode(code) {
+    try {
+      let b = code.trim().replace(/-/g, "+").replace(/_/g, "/");
+      while (b.length % 4) b += "=";
+      const bin = atob(b), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return sanitize(JSON.parse(new TextDecoder().decode(bytes)));
+    } catch (e) { return null; }
+  }
+  // the clear check ignores the name: renaming doesn't need another test throw
+  function clearKey() { const n = S.name; S.name = ""; const k = encode(); S.name = n; return k; }
+  const playUrl = () => new URL("../?s=" + encode(), location.href).href;
+
+  // ------------------------------------------------------------ state
+  let S = null;
+  function setStage(s) { S = sanitize(s); selected = null; buildTable(); syncForm(); save(); layout(); }
+  function changed() { buildTable(); save(); renderSel(); }
+  function save() { try { localStorage.setItem("barslide-maker", JSON.stringify(S)); } catch (e) {} if (typeof track === "function") track(); }
+
+  const $ = id => document.getElementById(id);
+  // slipperiness slider: 0 = sticky (friction 12) .. 1 = ice (0.5), 5 sits near the middle
+  const fricToK = f => Math.log(12 / f) / Math.log(24);
+  const kToFric = k => 12 / Math.pow(24, k);
+  function syncForm() {
+    $("name").value = S.name;
+    $("len").value = lenToK(S.len); $("lenV").textContent = S.len.toFixed(1) + "m";
+    $("fric").value = fricToK(S.fric); $("fricV").textContent = slipLabel(S.fric);
+    $("range").value = S.range; $("rangeV").textContent = Math.round(S.range) + "m";
+  }
+  function slipLabel(f) { return f > 9 ? "ベタベタ" : f > 6.5 ? "しっとり" : f > 3.6 ? "ふつう" : f > 1.6 ? "つるつる" : "水びたし"; }
+  // length slider on a log scale: fine steps for short counters, up to 400m
+  const lenToK = l => Math.round(Math.log(l / 6) / Math.log(400 / 6) * 1000);
+  const kToLen = k => Math.round(6 * Math.pow(400 / 6, k / 1000) * 2) / 2;
+  $("name").addEventListener("input", e => { S.name = e.target.value.slice(0, 24); save(); });
+  $("len").addEventListener("input", e => {
+    const old = S.len, nl = kToLen(+e.target.value), k = nl / old;
+    // stretch everything along with the counter
+    S.len = nl;
+    S.pts.forEach(p => p.x *= k); S.bottles = S.bottles.map(x => x * k); S.barmen = S.barmen.map(x => x * k);
+    S.salary.forEach(m => m.x *= k); [S.belts, S.fans, S.cats, S.patches, S.gaps, S.tramps].forEach(l => l.forEach(b => { b.x0 *= k; b.x1 *= k; }));
+    [S.springs, S.cannons, S.deco, S.wall].forEach(l => l.forEach(b => { b.x *= k; }));
+    S.hero = Math.min(S.hero, nl - 2); S.crush = clamp(S.crush * k, S.hero + 1.5, nl - 0.4);
+    sanitize(S); buildTable(); syncForm(); save(); layout();
+  });
+  $("fric").addEventListener("input", e => { S.fric = kToFric(+e.target.value); $("fricV").textContent = slipLabel(S.fric); save(); });
+  $("range").addEventListener("input", e => { S.range = +e.target.value; $("rangeV").textContent = Math.round(S.range) + "m"; save(); });
+  const syncTest = () => { $("powerV").textContent = Math.round($("power").value * 100) + "%"; $("angleV").textContent = $("angle").value + "°"; };
+  $("power").addEventListener("input", syncTest); $("angle").addEventListener("input", syncTest); syncTest();
+
+  // ------------------------------------------------------------ tools
+  let tool = "move";
+  const hints = {
+    move: "人やアイテムをドラッグで移動。何もない所をドラッグすると画面が動きます。ピンチ・ホイール・＋－でズーム。",
+    shape: "カウンターをタップして点を置き、上下にドラッグで坂やくぼみに。点同士を近づけるほど急になります。",
+    bottle: "タップした場所にボトルを置きます。グラスがぶつかると割れます。",
+    barman: "タップした場所の、カウンターの向こう側にバーテンダーを立たせます。何人でも置けます (グラスには当たりません)。",
+    salary: "タップした場所に台パンするサラリーマンを置きます。台パンに当たるとグラスは粉砕。",
+    belt: "カウンターの上を左右にドラッグしてベルトコンベアを敷きます (なぜか加速する)。",
+    fan: "左右にドラッグして風の吹く範囲を作ります。空中のグラスも流されます。",
+    cat: "左右にドラッグしてねこの歩く範囲を作ります。行きはグラスの通り道（当たると粉砕）、帰りは奥を歩きます。",
+    patch: "左右にドラッグして、すべる水びたしゾーン (またはベタベタ) を作ります。",
+    gap: "左右にドラッグしてカウンターを切ります。勢いがあれば飛び越えられます。",
+    erase: "タップしたものを消します。",
+    spring: "タップした場所にバネを置きます。上を通ったグラスを真上にはね上げます (強さは選んで調整)。",
+    tramp: "左右にドラッグしてトランポリンを敷きます。着地したグラスは割れずに跳ね返ります。",
+    cannon: "タップした場所におぼん返しおじさんを置きます。おぼんに来たグラスを、決めた角度と勢いではね飛ばします。選ぶと出る黄色い丸をドラッグすると、角度と勢いを変えられます。",
+    wall: "となりのリストで種類を選んで、カウンターの奥の壁をタップして置きます。上下左右にドラッグで移動。ポスターには写真や文字、看板には文字を入れられます。",
+    deco: "となりのリストで飾りの種類を選んで、タップで置きます。グラスには影響しません。看板は選ぶと文字を書けます。",
+  };
+  document.querySelectorAll("#tools button[data-tool]").forEach(b => b.addEventListener("click", () => {
+    tool = b.dataset.tool;
+    document.querySelectorAll("#tools button[data-tool]").forEach(o => o.classList.toggle("on", o === b));
+    $("toolHint").textContent = hints[tool];
+    $("decoKind").style.display = tool === "deco" ? "" : "none";
+    $("wallKind").style.display = tool === "wall" ? "" : "none";
+  }));
+  $("toolHint").textContent = hints.move;
+
+  // ------------------------------------------------------------ canvas & view
+  const cv = $("cv"), ctx = cv.getContext("2d"), wrap = $("wrap");
+  let sx = 40, padL = 50, baseY = 0, topH = 3, W = 0, Hc = 0, dpr = 1, zoom = 1;
+  function layout() {
+    const maxH = Math.max(0, ...S.pts.map(p => p.h), ...(table ? Array.from(table) : [0]));
+    topH = Math.max(2.6, maxH + 2.1);
+    const avail = wrap.clientWidth - 2;
+    sx = Math.max(34, (avail - padL - 40) / S.len) * zoom;
+    W = Math.max(avail, padL + S.len * sx + 60);
+    Hc = Math.round((topH + 1.35) * sx);
+    if (Hc > 560 && zoom <= 1) { sx *= 560 / Hc; W = Math.max(avail, padL + S.len * sx + 60); Hc = 560; }
+    baseY = topH * sx;
+    dpr = window.devicePixelRatio || 1;
+    $("spacer").style.width = W + "px";
+    W = avail;   // the canvas itself is only as wide as the view; X() subtracts the scroll
+    cv.width = Math.round(W * dpr); cv.height = Math.round(Hc * dpr);
+    cv.style.width = W + "px"; cv.style.height = Hc + "px";
+  }
+  window.addEventListener("resize", layout);
+  function setZoom(z, anchorPx) {
+    const old = zoom; zoom = clamp(z, 0.5, 4);
+    const ax = anchorPx == null ? wrap.clientWidth / 2 : anchorPx;
+    const worldX = toX(ax);
+    layout();
+    wrap.scrollLeft = padL + worldX * sx - ax;
+  }
+  $("zoomIn").addEventListener("click", () => setZoom(zoom * 1.4));
+  $("zoomOut").addEventListener("click", () => setZoom(zoom / 1.4));
+  cv.addEventListener("wheel", e => {
+    e.preventDefault();
+    const r = wrap.getBoundingClientRect();
+    if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) setZoom(zoom * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left);
+    else wrap.scrollLeft += e.deltaX;
+  }, { passive: false });
+  // pinch on touch screens
+  const touches = new Map();
+  let pinch0 = 0, pinchZoom = 1;
+  const X = x => padL + x * sx - wrap.scrollLeft;
+  const Y = h => baseY - h * sx;
+  const toX = px => (px - padL + wrap.scrollLeft) / sx;
+  const toH = py => (baseY - py) / sx;
+
+  // ------------------------------------------------------------ selection & editing
+  let selected = null;   // {kind, i}
+  let drag = null;
+  function hit(px, py) {
+    const near = (x, h, r) => Math.hypot(px - X(x), py - Y(h)) < r;
+    for (const who of ["hero", "crush"]) {
+      const x = S[who]; if (Math.abs(px - X(x)) < 16 && py < Y(H(x)) + 6 && py > Y(H(x) + 1.0) - 20) return { kind: who };
+    }
+    for (let i = 0; i < S.salary.length; i++) { const x = S.salary[i].x; if (Math.abs(px - X(x)) < 16 && py < Y(H(x)) + 6 && py > Y(H(x) + 1.0) - 20) return { kind: "salary", i }; }
+    for (let i = 0; i < S.barmen.length; i++) { const x = S.barmen[i]; if (Math.abs(px - X(x)) < 14 && py < Y(H(x)) - 4 && py > Y(H(x) + 1.0) - 24) return { kind: "barman", i }; }
+    for (let i = 0; i < S.bottles.length; i++) { const x = S.bottles[i]; if (Math.abs(px - X(x)) < 11 && py < Y(H(x)) + 6 && py > Y(H(x)) - 0.5 * sx - 6) return { kind: "bottle", i }; }
+    for (let i = 0; i < S.pts.length; i++) if (near(S.pts[i].x, S.pts[i].h, 13)) return { kind: "pt", i };
+    if (selected && selected.kind === "cannon" && S.cannons[selected.i]) {
+      const [hx, hy] = aimHandle(S.cannons[selected.i]);
+      if (Math.hypot(px - hx, py - hy) < 22) return { kind: "aim", i: selected.i };
+    }
+    for (const kind of ["cannon", "spring", "deco"]) {
+      const list = S[pointOf[kind]];
+      for (let i = list.length - 1; i >= 0; i--) { const x = list[i].x; if (Math.abs(px - X(x)) < 13 && py < Y(H(clamp(x, 0, S.len))) + 12 && py > Y(H(clamp(x, 0, S.len))) - 0.6 * sx - 14) return { kind, i }; }
+    }
+    for (let i = 0; i < S.cats.length; i++) { const x = catX(S.cats[i], clock); if (Math.abs(px - X(x)) < 14 && Math.abs(py - Y(H(x)) + 8) < 16) return { kind: "cat", i }; }
+    for (const kind of ["tramp", "belt", "fan", "patch", "cat", "gap"]) {
+      const list = S[listOf[kind]];
+      for (let i = 0; i < list.length; i++) { const b = list[i], x = toX(px); if (x >= b.x0 - 0.1 && x <= b.x1 + 0.1 && Math.abs(py - Y(H(clamp(x, 0, S.len))) + (kind === "fan" ? 20 : 0)) < 16) return { kind, i }; }
+    }
+    for (let i = S.wall.length - 1; i >= 0; i--) {
+      const o = S.wall[i], [w, h] = wallSize(o), cx = X(o.x), cy = Y(wallH(o.y));
+      if (Math.abs(px - cx) < Math.max(14, w * sx / 2) && Math.abs(py - cy) < Math.max(14, h * sx / 2)) return { kind: "wall", i };
+    }
+    return null;
+  }
+  const listOf = { belt: "belts", fan: "fans", cat: "cats", patch: "patches", gap: "gaps", tramp: "tramps" };
+  const pointOf = { spring: "springs", cannon: "cannons", deco: "deco", wall: "wall" };   // single-x items
+  // the back wall is drawn as a band across the top of the view: wall height 1.3..8.5 m maps into it
+  const wallH = y => 0.15 + (y - 1.3) / 7.2 * (topH - 0.35);
+  const wallY = h => clamp(1.3 + (h - 0.15) / (topH - 0.35) * 7.2, 1.3, 8.5);
+  const wallSize = o => { const k = (topH - 0.35) / 7.2;
+    if (o.k === "poster") { const im = imgCache(o.img), w = 1.1 * o.s, h = im && im.width ? w * im.height / im.width : w * 0.72; return [w, Math.min(h, 1.6 * o.s) * k]; }
+    if (o.k === "sign") return [1.7 * o.s, 0.55 * o.s * k]; if (o.k === "shelf") return [1.5 * o.s, 0.45 * o.s * k]; return [0.4 * o.s, 0.4 * o.s * k * 2]; };
+  const imgs = new Map();
+  function imgCache(b64) { if (!b64) return null; let im = imgs.get(b64); if (!im) { im = new Image(); im.src = "data:image/jpeg;base64," + b64; imgs.set(b64, im); } return im; }
+  // the tray man's aim: a handle whose direction is the launch angle and whose distance is the strength
+  const AIM_PX = () => Math.max(3, sx * 0.16);
+  function aimHandle(o) { const a = o.ang * Math.PI / 180, r = o.spd * AIM_PX(); return [X(o.x) + Math.cos(a) * r, Y(H(o.x) + 0.3) - Math.sin(a) * r]; }
+  function removeItem(h) {
+    if (!h) return;
+    if (h.kind === "pt") S.pts.splice(h.i, 1);
+    else if (h.kind === "bottle") S.bottles.splice(h.i, 1);
+    else if (h.kind === "barman") S.barmen.splice(h.i, 1);
+    else if (h.kind === "salary") S.salary.splice(h.i, 1);
+    else if (listOf[h.kind]) S[listOf[h.kind]].splice(h.i, 1);
+    else if (pointOf[h.kind]) S[pointOf[h.kind]].splice(h.i, 1);
+    else return;
+    selected = null; changed(); layout();
+  }
+  function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+
+  let pan = null;
+  cv.addEventListener("pointerdown", e => {
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2) {   // second finger: pinch zoom instead of editing
+      const [a, b] = [...touches.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pinchZoom = zoom; drag = null; pan = null; return;
+    }
+    if (sim && sim.st !== "done") { sim.brakeHeld = true; return; }
+    const [px, py] = pos(e);
+    const x = clamp(snapX(toX(px)), 0, S.len);
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    const h = hit(px, py);
+    if (tool === "erase") { removeItem(h); return; }
+    if (tool === "move") {
+      selected = h && h.kind === "aim" ? { kind: "cannon", i: h.i } : h && h.kind !== "hero" && h.kind !== "crush" ? h : (h ? h : null);
+      if (h) drag = Object.assign({ x0: x }, h, listOf[h.kind] ? { b0: { ...S[listOf[h.kind]][h.i] } } : {});
+      if (h && pointOf[h.kind]) drag.off = S[pointOf[h.kind]][h.i].x - x;
+      if (!h) pan = { cx: e.clientX, sl: wrap.scrollLeft };   // empty spot: drag moves the view
+      renderSel();
+      return;
+    }
+    if (tool === "shape") {
+      if (h && h.kind === "pt") { drag = h; selected = h; }
+      else { S.pts.push({ x, h: clamp(toH(py), -1, 6) }); S.pts.sort((a, b) => a.x - b.x); const i = S.pts.findIndex(p => p.x === x); drag = { kind: "pt", i }; selected = drag; }
+      changed(); return;
+    }
+    if (tool === "barman") { if (S.barmen.length < 12) { S.barmen.push(clamp(x, 0.3, S.len - 0.3)); selected = { kind: "barman", i: S.barmen.length - 1 }; drag = { kind: "barman", i: S.barmen.length - 1 }; changed(); } else toast("バーテンダーは12人まで"); return; }
+    if (tool === "bottle") { if (S.bottles.length < 30) { S.bottles.push(clamp(x, 0.3, S.len - 0.3)); selected = { kind: "bottle", i: S.bottles.length - 1 }; changed(); } return; }
+    if (pointOf[tool]) {
+      const list = S[pointOf[tool]], max = { spring: 20, cannon: 12, deco: 80, wall: 30 }[tool];
+      if (list.length < max) {
+        const o = tool === "wall" ? { k: $("wallKind").value, x, y: wallY(toH(py)), s: 1, c: $("wallKind").value === "light" ? 2 : 0, t: $("wallKind").value === "sign" ? "OPEN" : $("wallKind").value === "poster" ? "本日のおすすめ" : "", img: "" }
+          : tool === "spring" ? { x: clamp(x, 0.3, S.len - 0.3), pow: 6 } : tool === "cannon" ? { x: clamp(x, 0.3, S.len - 0.3), ang: 40, spd: 10 }
+          : { k: $("decoKind").value, x, c: 0, t: $("decoKind").value === "sign" ? "いらっしゃい" : "", d: 1 };
+        list.push(o); selected = { kind: tool, i: list.length - 1 }; drag = { kind: tool, i: list.length - 1, off: 0 }; changed();
+      }
+      return;
+    }
+    if (tool === "salary") { if (S.salary.length < 12) { S.salary.push({ x: clamp(x, 0.5, S.len - 0.5), period: 2, phase: 0 }); selected = { kind: "salary", i: S.salary.length - 1 }; changed(); } return; }
+    if (listOf[tool]) {
+      const list = S[listOf[tool]], max = { belt: 12, fan: 12, cat: 8, patch: 16, gap: 40, tramp: 20 }[tool];
+      if (list.length < max) {
+        const o = tool === "belt" ? { x0: x, x1: x, acc: 6 } : tool === "fan" ? { x0: x, x1: x, acc: 5 } : tool === "cat" ? { x0: x, x1: x, period: 4 } : tool === "gap" ? { x0: x, x1: x } : tool === "tramp" ? { x0: x, x1: x, bounce: 0.9 } : { x0: x, x1: x, fric: 1 };
+        list.push(o); drag = { kind: "newrange", list: listOf[tool], i: list.length - 1, x0: x }; selected = { kind: tool, i: list.length - 1 }; changed();
+      }
+    }
+  });
+  cv.addEventListener("pointermove", e => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2 && pinch0 > 0) { const [a, b] = [...touches.values()]; const r = wrap.getBoundingClientRect(); setZoom(pinchZoom * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0, (a[0] + b[0]) / 2 - r.left); return; }
+    if (pan) { wrap.scrollLeft = pan.sl - (e.clientX - pan.cx); return; }
+    if (!drag) return;
+    const [px, py] = pos(e);
+    const x = clamp(snapX(toX(px)), 0, S.len);
+    switch (drag.kind) {
+      case "aim": {
+        const o = S.cannons[drag.i], dx = px - X(o.x), dy = Y(H(o.x) + 0.3) - py;
+        o.ang = Math.round(clamp(Math.atan2(dy, dx) * 180 / Math.PI, 5, 175));
+        o.spd = Math.round(clamp(Math.hypot(dx, dy) / AIM_PX(), 3, 25) * 2) / 2;
+        renderSel(); break;
+      }
+      case "spring": case "cannon": S[pointOf[drag.kind]][drag.i].x = clamp(snapX(toX(px) + (drag.off || 0)), 0.3, S.len - 0.3); break;
+      case "deco": S.deco[drag.i].x = clamp(snapX(toX(px) + (drag.off || 0)), 0, S.len); break;
+      case "wall": { const o = S.wall[drag.i]; o.x = clamp(snapX(toX(px) + (drag.off || 0)), 0, S.len); if (drag.offY == null) drag.offY = o.y - wallY(toH(py)); o.y = clamp(wallY(toH(py)) + drag.offY, 1.3, 8.5); break; }
+      case "hero": S.hero = clamp(x, 0.6, S.crush - 1.5); break;
+      case "crush": S.crush = clamp(x, S.hero + 1.5, S.len - 0.4); break;
+      case "salary": S.salary[drag.i].x = clamp(x, 0.5, S.len - 0.5); break;
+      case "bottle": S.bottles[drag.i] = clamp(x, 0.3, S.len - 0.3); break;
+      case "barman": S.barmen[drag.i] = clamp(x, 0.3, S.len - 0.3); break;
+      case "pt": {
+        const p = S.pts[drag.i]; p.x = x; p.h = r2(clamp(toH(py), -1, 6));
+        S.pts.sort((a, b) => a.x - b.x); drag.i = S.pts.indexOf(p); selected = { kind: "pt", i: drag.i };
+        break;
+      }
+      case "belt": case "fan": case "cat": case "patch": case "gap": case "tramp": { const o = S[listOf[drag.kind]][drag.i], d = x - drag.x0, w = drag.b0.x1 - drag.b0.x0, a = clamp(drag.b0.x0 + d, 0, S.len - w); o.x0 = a; o.x1 = a + w; break; }
+      case "newrange": S[drag.list][drag.i].x0 = Math.min(drag.x0, x); S[drag.list][drag.i].x1 = Math.max(drag.x0, x); break;
+    }
+    changed();
+  });
+  const endDrag = e => {
+    if (e) touches.delete(e.pointerId);
+    if (touches.size < 2) pinch0 = 0;
+    pan = null;
+    if (sim) sim.brakeHeld = false;
+    if (drag && drag.kind === "newrange") { const b = S[drag.list][drag.i]; if (b.x1 - b.x0 < 0.3) { b.x0 = clamp(b.x0 - 0.75, 0, S.len); b.x1 = clamp(b.x0 + 1.5, 0, S.len); } }
+    gestureEnd();
+    if (drag && drag.kind === "pt") layout();
+    drag = null; changed();
+  };
+  cv.addEventListener("pointerup", endDrag);
+  cv.addEventListener("pointercancel", endDrag);
+  window.addEventListener("keydown", e => {
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) && document.activeElement.type !== "range" && document.activeElement.type !== "checkbox";
+    if (typing) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+    if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(); return; }
+    if ((e.key === "Delete" || e.key === "Backspace") && selected) { e.preventDefault(); removeItem(selected); return; }
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && selected) { e.preventDefault(); nudge((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 0.5 : 0.1)); }
+  });
+
+  // ------------------------------------------------------------ poster photos: shrunk to a small JPEG that fits in the stage code
+  function shrinkPhoto(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        URL.revokeObjectURL(url);
+        for (const side of [256, 200, 160, 128, 96]) {
+          const k = Math.min(1, side / Math.max(im.width, im.height));
+          const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+          c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+          for (const q of [0.8, 0.65, 0.5, 0.38]) {
+            const b64 = c.toDataURL("image/jpeg", q).split(",")[1];
+            if (b64 && b64.length <= MAX_IMG) return res(b64);
+          }
+        }
+        rej();
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(); };
+      im.src = url;
+    });
+  }
+
+  // ------------------------------------------------------------ undo / redo, duplicate, nudge, snap
+  const undoStack = [], redoStack = [];
+  let committed = null, gestureOpen = false, gestureTimer = 0;
+  function track() {   // called from save(): records the state before each burst of edits
+    const j = JSON.stringify(S);
+    if (committed === null) { committed = j; return; }
+    if (j === committed) return;
+    if (!gestureOpen) { undoStack.push(committed); if (undoStack.length > 80) undoStack.shift(); redoStack.length = 0; gestureOpen = true; }
+    committed = j;
+    clearTimeout(gestureTimer); gestureTimer = setTimeout(gestureEnd, 700);
+    syncUndo();
+  }
+  function gestureEnd() { gestureOpen = false; }
+  function restore(j) { committed = j; gestureOpen = false; S = sanitize(JSON.parse(j)); selected = null; buildTable(); syncForm(); try { localStorage.setItem("barslide-maker", j); } catch (e) {} layout(); renderSel(); syncUndo(); }
+  function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(S)); restore(undoStack.pop()); toast("元に戻しました"); }
+  function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(S)); restore(redoStack.pop()); toast("やり直しました"); }
+  function syncUndo() { $("undo").disabled = !undoStack.length; $("redo").disabled = !redoStack.length; }
+  $("undo").addEventListener("click", undo); $("redo").addEventListener("click", redo);
+  const snapX = x => $("snap").checked ? Math.round(x * 2) / 2 : x;
+  function duplicate() {
+    const s = selected; if (!s) return;
+    gestureEnd();
+    if (pointOf[s.kind]) { const l = S[pointOf[s.kind]]; if (l.length >= (s.kind === "wall" ? 30 : 80)) return; const o = { ...l[s.i] }; o.x = clamp(o.x + (s.kind === "wall" ? 1.6 * o.s : 0.6), 0, S.len);
+      if (s.kind === "wall" && o.img && S.wall.filter(w => w.img).length >= 4) o.img = ""; l.push(o); selected = { kind: s.kind, i: l.length - 1 }; }
+    else if (listOf[s.kind]) { const l = S[listOf[s.kind]], o = { ...l[s.i] }, w = o.x1 - o.x0; o.x0 = clamp(o.x1 + 0.3, 0, S.len - w); o.x1 = o.x0 + w; l.push(o); selected = { kind: s.kind, i: l.length - 1 }; }
+    else if (s.kind === "barman") { if (S.barmen.length >= 12) return; S.barmen.push(clamp(S.barmen[s.i] + 0.8, 0.3, S.len - 0.3)); selected = { kind: "barman", i: S.barmen.length - 1 }; }
+    else if (s.kind === "bottle") { S.bottles.push(clamp(S.bottles[s.i] + 0.6, 0.3, S.len - 0.3)); selected = { kind: "bottle", i: S.bottles.length - 1 }; }
+    else if (s.kind === "salary") { const o = { ...S.salary[s.i] }; o.x = clamp(o.x + 0.8, 0.5, S.len - 0.5); S.salary.push(o); selected = { kind: "salary", i: S.salary.length - 1 }; }
+    else return;
+    changed(); toast("複製しました");
+  }
+  function nudge(d) {
+    const s = selected;
+    if (pointOf[s.kind]) S[pointOf[s.kind]][s.i].x = clamp(S[pointOf[s.kind]][s.i].x + d, 0, S.len);
+    else if (listOf[s.kind]) { const o = S[listOf[s.kind]][s.i], w = o.x1 - o.x0; o.x0 = clamp(o.x0 + d, 0, S.len - w); o.x1 = o.x0 + w; }
+    else if (s.kind === "bottle") S.bottles[s.i] = clamp(S.bottles[s.i] + d, 0.3, S.len - 0.3);
+    else if (s.kind === "barman") S.barmen[s.i] = clamp(S.barmen[s.i] + d, 0.3, S.len - 0.3);
+    else if (s.kind === "salary") S.salary[s.i].x = clamp(S.salary[s.i].x + d, 0.5, S.len - 0.5);
+    else if (s.kind === "pt") { S.pts[s.i].x = clamp(S.pts[s.i].x + d, 0, S.len); }
+    else if (s.kind === "hero") S.hero = clamp(S.hero + d, 0.6, S.crush - 1.5);
+    else if (s.kind === "crush") S.crush = clamp(S.crush + d, S.hero + 1.5, S.len - 0.4);
+    else return;
+    changed();
+  }
+
+  function renderSel() {
+    const el = $("sel");
+    if (!selected) { el.innerHTML = '<span class="hint">何も選ばれていません</span>'; return; }
+    const s = selected;
+    let html = "";
+    if (s.kind === "salary") {
+      const m = S.salary[s.i]; if (!m) { selected = null; return renderSel(); }
+      html = `<b>👔 台パン男</b> <span class="hint">${m.x.toFixed(1)}m</span>
+        <select id="smMode"><option value="0" ${m.trig ? "" : "selected"}>⏱ 一定の間隔で台パン</option><option value="1" ${m.trig ? "selected" : ""}>🍷 グラスが通りすぎたら台パン</option></select>` +
+        (m.trig ? `
+        <label class="f">通りすぎてから <input type="range" min="0.05" max="3" step="0.05" value="${m.delay}" data-k="delay"><b>${m.delay.toFixed(2)}秒後</b></label>`
+        : `
+        <label class="f">台パン間隔 <input type="range" min="0.8" max="6" step="0.1" value="${m.period}" data-k="period"><b>${m.period.toFixed(1)}秒</b></label>
+        <label class="f">タイミングずらし <input type="range" min="0" max="1" step="0.05" value="${m.phase}" data-k="phase"><b>${Math.round(m.phase * 100)}%</b></label>`);
+    } else if (s.kind === "belt") {
+      const b = S.belts[s.i]; if (!b) { selected = null; return renderSel(); }
+      html = `<b>⏩ ベルトコンベア</b> <span class="hint">${b.x0.toFixed(1)}〜${b.x1.toFixed(1)}m</span>
+        <label class="f">加速 <input type="range" min="-30" max="30" step="1" value="${b.acc}" data-k="acc"><b>${b.acc > 0 ? "→" : b.acc < 0 ? "←" : ""}${Math.abs(b.acc)}</b></label>`;
+    } else if (s.kind === "fan") {
+      const b = S.fans[s.i]; if (!b) { selected = null; return renderSel(); }
+      html = `<b>🌀 扇風機</b> <span class="hint">${b.x0.toFixed(1)}〜${b.x1.toFixed(1)}m</span>
+        <label class="f">風の強さ <input type="range" min="-30" max="30" step="1" value="${b.acc}" data-k="acc"><b>${b.acc > 0 ? "→" : b.acc < 0 ? "←" : ""}${Math.abs(b.acc)}</b></label>`;
+    } else if (s.kind === "cat") {
+      const b = S.cats[s.i]; if (!b) { selected = null; return renderSel(); }
+      html = `<b>🐈 ねこ</b> <span class="hint">${b.x0.toFixed(1)}〜${b.x1.toFixed(1)}m を往復</span>
+        <label class="f">往復の時間 <input type="range" min="1" max="20" step="0.5" value="${b.period}" data-k="period"><b>${b.period.toFixed(1)}秒</b></label>`;
+    } else if (s.kind === "patch") {
+      const b = S.patches[s.i]; if (!b) { selected = null; return renderSel(); }
+      html = `<b>💧 水びたし・ベタベタ</b> <span class="hint">${b.x0.toFixed(1)}〜${b.x1.toFixed(1)}m</span>
+        <label class="f">すべり具合 <input type="range" min="0" max="1" step="0.01" value="${fricToK(b.fric)}" data-k="fricK"><b>${slipLabel(b.fric)}</b></label>`;
+    } else if (s.kind === "gap") {
+      const b = S.gaps[s.i]; if (!b) { selected = null; return renderSel(); }
+      html = `<b>✂️ 切れ目</b> <span class="hint">${b.x0.toFixed(1)}〜${b.x1.toFixed(1)}m (幅 ${(b.x1 - b.x0).toFixed(2)}m)</span>`;
+    } else if (s.kind === "barman") html = `<b>🤵 バーテンダー</b> <span class="hint">${S.barmen[s.i] != null ? S.barmen[s.i].toFixed(1) : ""}m ・ 見ているだけで、グラスには当たりません</span>`;
+    else if (s.kind === "bottle") html = `<b>🍾 ボトル</b> <span class="hint">${S.bottles[s.i] != null ? S.bottles[s.i].toFixed(1) : ""}m</span>`;
+    else if (s.kind === "pt") { const p = S.pts[s.i]; if (!p) { selected = null; return renderSel(); } html = `<b>⛰ 形の点</b> <span class="hint">${p.x.toFixed(2)}m 地点 / 高さ ${p.h >= 0 ? "+" : ""}${p.h.toFixed(2)}m</span>`; }
+    else if (s.kind === "spring") {
+      const o = S.springs[s.i]; if (!o) { selected = null; return renderSel(); }
+      html = `<b>🔩 バネ</b> <span class="hint">${o.x.toFixed(1)}m</span>
+        <label class="f">はね上げる強さ <input type="range" min="2" max="16" step="0.5" value="${o.pow}" data-k="pow"><b>${o.pow.toFixed(1)}</b></label>`;
+    } else if (s.kind === "tramp") {
+      const o = S.tramps[s.i]; if (!o) { selected = null; return renderSel(); }
+      html = `<b>🤸 トランポリン</b> <span class="hint">${o.x0.toFixed(1)}〜${o.x1.toFixed(1)}m</span>
+        <label class="f">はね返り <input type="range" min="0.3" max="1.2" step="0.05" value="${o.bounce}" data-k="bounce"><b>${Math.round(o.bounce * 100)}%</b></label>`;
+    } else if (s.kind === "cannon") {
+      const o = S.cannons[s.i]; if (!o) { selected = null; return renderSel(); }
+      html = `<b>🙌 おぼん返しおじさん</b> <span class="hint">${o.x.toFixed(1)}m</span>
+        <label class="f">角度 <input type="range" min="5" max="175" step="1" value="${o.ang}" data-k="ang"><b>${Math.round(o.ang)}°</b></label>
+        <label class="f">勢い <input type="range" min="3" max="25" step="0.5" value="${o.spd}" data-k="spd"><b>${o.spd.toFixed(1)}</b></label>`;
+    } else if (s.kind === "deco") {
+      const o = S.deco[s.i]; if (!o) { selected = null; return renderSel(); }
+      const opts = DECO.map(k => `<option value="${k}" ${k === o.k ? "selected" : ""}>${DECO_NAME[k]}</option>`).join("");
+      const cols = DECO_COL.map((c, i) => `<button class="col" data-c="${i}" style="width:26px;height:26px;padding:0;background:${c};${i === o.c ? "outline:2px solid #fff;" : ""}"></button>`).join("");
+      html = `<b>✨ 飾り</b> <select id="dk">${opts}</select> <span class="hint">${o.x.toFixed(1)}m</span> ${cols}
+        ${o.k === "sign" ? `<label class="f">文字 <input type="text" id="dt" maxlength="16" value="${o.t.replace(/"/g, "&quot;")}" style="width:180px"></label>` : ""}
+        ${o.k === "arrow" ? `<button id="dd">${o.d > 0 ? "➡ 右向き" : "⬅ 左向き"}</button>` : ""}`;
+    }
+    else if (s.kind === "wall") {
+      const o = S.wall[s.i]; if (!o) { selected = null; return renderSel(); }
+      const opts = WALL.map(k => `<option value="${k}" ${k === o.k ? "selected" : ""}>${WALL_NAME[k]}</option>`).join("");
+      const cols = DECO_COL.map((c, i) => `<button class="col" data-c="${i}" style="width:26px;height:26px;padding:0;background:${c};${i === o.c ? "outline:2px solid #fff;" : ""}"></button>`).join("");
+      html = `<b>🖼 壁</b> <select id="wk">${opts}</select> ${cols}
+        <label class="f">大きさ <input type="range" min="0.4" max="3" step="0.1" value="${o.s}" data-k="s"><b>${o.s.toFixed(1)}</b></label>
+        <label class="f">高さ <input type="range" min="1.3" max="8.5" step="0.1" value="${o.y}" data-k="y"><b>${o.y.toFixed(1)}m</b></label>
+        ${o.k === "poster" || o.k === "sign" ? `<label class="f">文字 <input type="text" id="wt" maxlength="24" value="${o.t.replace(/"/g, "&quot;")}" style="width:180px"></label>` : ""}
+        ${o.k === "poster" ? `<button id="wimg">📷 写真を選ぶ</button>${o.img ? ` <button id="wimgx">写真を外す</button>` : ""}<input type="file" id="wfile" accept="image/*" style="display:none">
+          <div class="hint" style="width:100%">写真は小さく圧縮してステージに入ります (1ステージ4枚まで)。公開すると誰でも見られるので、人の顔や他人の作品など、許可のない画像は使わないでください。</div>` : ""}`;
+    }
+    else if (s.kind === "hero") html = `<b>主人公</b> <span class="hint">ここからグラスを滑らせます</span>`;
+    else if (s.kind === "crush") html = `<b>あの人</b> <span class="hint">この人の真正面がゴール (±${GOAL_HALF}m)。真ん中ほど高得点</span>`;
+    if (s.kind !== "hero" && s.kind !== "crush") html += ` <button id="dup">⧉ 複製</button> <button id="del">🧽 消す</button>`;
+    el.innerHTML = `<div class="row">${html}</div>`;
+    el.querySelectorAll("input[type=range]").forEach(inp => inp.addEventListener("input", () => {
+      const v = +inp.value, k = inp.dataset.k;
+      const lab = inp.nextElementSibling;
+      if (s.kind === "salary") S.salary[s.i][k] = v;
+      else if (pointOf[s.kind]) { S[pointOf[s.kind]][s.i][k] = v; lab.textContent = k === "bounce" ? Math.round(v * 100) + "%" : k === "ang" ? Math.round(v) + "°" : k === "y" ? v.toFixed(1) + "m" : v.toFixed(1); save(); return; }
+      else if (k === "bounce") { S.tramps[s.i].bounce = v; lab.textContent = Math.round(v * 100) + "%"; save(); return; }
+      else if (k === "fricK") { S.patches[s.i].fric = kToFric(v); lab.textContent = slipLabel(S.patches[s.i].fric); save(); return; }
+      else S[listOf[s.kind]][s.i][k] = v;
+      lab.textContent = k === "delay" ? v.toFixed(2) + "秒後" : k === "period" ? v.toFixed(1) + "秒" : k === "phase" ? Math.round(v * 100) + "%" : (v > 0 ? "→" : v < 0 ? "←" : "") + Math.abs(v);
+      save();
+    }));
+    const del = el.querySelector("#del"); if (del) del.addEventListener("click", () => removeItem(s));
+    const dup = el.querySelector("#dup"); if (dup) dup.addEventListener("click", duplicate);
+    const smm = el.querySelector("#smMode"); if (smm) smm.addEventListener("change", () => { S.salary[s.i].trig = +smm.value; save(); renderSel(); });
+    if (s.kind === "wall") {
+      const o = S.wall[s.i];
+      el.querySelector("#wk").addEventListener("change", e => { o.k = e.target.value; if (o.k !== "poster") o.img = ""; save(); renderSel(); });
+      el.querySelectorAll("button.col").forEach(b => b.addEventListener("click", () => { o.c = +b.dataset.c; save(); renderSel(); }));
+      const wt = el.querySelector("#wt"); if (wt) wt.addEventListener("input", () => { o.t = wt.value.replace(/[<>]/g, "").slice(0, 24); save(); });
+      const wimg = el.querySelector("#wimg"), wf = el.querySelector("#wfile");
+      if (wimg) wimg.addEventListener("click", () => {
+        if (!o.img && S.wall.filter(w => w.img).length >= 4) { toast("写真は1ステージ4枚まで"); return; }
+        wf.click();
+      });
+      if (wf) wf.addEventListener("change", () => { const f = wf.files[0]; if (f) shrinkPhoto(f).then(b64 => { o.img = b64; save(); renderSel(); toast("写真を入れました"); }).catch(() => toast("この画像は読み込めませんでした")); });
+      const wx = el.querySelector("#wimgx"); if (wx) wx.addEventListener("click", () => { o.img = ""; save(); renderSel(); });
+    }
+    if (s.kind === "deco") {
+      const o = S.deco[s.i];
+      el.querySelector("#dk").addEventListener("change", e => { o.k = e.target.value; if (o.k === "sign" && !o.t) o.t = "いらっしゃい"; save(); renderSel(); });
+      el.querySelectorAll("button.col").forEach(b => b.addEventListener("click", () => { o.c = +b.dataset.c; save(); renderSel(); }));
+      const dt = el.querySelector("#dt"); if (dt) dt.addEventListener("input", () => { o.t = dt.value.replace(/[<>]/g, "").slice(0, 16); save(); });
+      const dd = el.querySelector("#dd"); if (dd) dd.addEventListener("click", () => { o.d = -o.d; save(); renderSel(); });
+    }
+  }
+
+  // ------------------------------------------------------------ the test throw (same rules as Glass.cs)
+  let sim = null, clock = 0, clearedCode = null;
+  try { clearedCode = localStorage.getItem("barslide-cleared"); } catch (e) {}
+  function startTest() {
+    const power = +$("power").value, ang = +$("angle").value * Math.PI / 180;
+    const dir = [Math.cos(ang), Math.sin(ang)];
+    const slam = dir[1] < -0.26;
+    const vmax = Math.sqrt(2 * REF_FRIC * S.range), sp = vmax * Math.sqrt(power);
+    let v = [dir[0] * sp, dir[1] * sp];
+    if (slam) v = [dir[0] * Math.max(sp, 11), dir[1] * Math.max(sp, 11)];
+    sim = { st: "air", x: S.hero + 0.55, y: H(S.hero + 0.55) + 0.08, vx: v[0], vy: v[1], rot: 0, rotVel: -v[0] * 2 - v[1] * 8, slam,
+      trail: [], budget: BRAKE_BUDGET, brakeHeld: false, braking: false, lastX: S.hero + 0.55, msg: "", t: 0, fx: [] };
+    $("result").textContent = ""; $("result").className = "";
+  }
+  $("test").addEventListener("click", startTest);
+  // run throws without drawing, from the current moment, for every power: which ones reach her?
+  function simulate(power) {
+    const keepSim = sim, keepClock = clock, keepPow = $("power").value;
+    $("power").value = power; startTest(); $("power").value = keepPow;
+    sim.headless = true;
+    let t = clock, n = 0;
+    while (sim.st !== "done" && sim.st !== "stopped" && n++ < 240 * 60) { step(PHYS); if (sim.st !== "done") checkSlams(t, t + PHYS); t += PHYS; clock = t; }
+    if (sim.st === "stopped") step(0);
+    const ok = sim.kind === "ok";
+    sim = keepSim; clock = keepClock;
+    return ok;
+  }
+  $("findPow").addEventListener("click", () => {
+    const good = [];
+    for (let p = 0.06; p <= 1.0001; p += 0.01) if (simulate(+p.toFixed(2))) good.push(+p.toFixed(2));
+    S.salary.forEach(m => m.flash = 0);
+    if (!good.length) { $("result").textContent = "🔍 この角度では届く力が見つかりませんでした（角度を変えるか、ステージを調整してみてください）"; $("result").className = "meh"; return; }
+    const mid = good[Math.floor(good.length / 2)];
+    $("power").value = mid; syncTest();
+    $("result").textContent = `🔍 届く力: ${good.length}通り (${Math.round(good[0] * 100)}%〜${Math.round(good[good.length - 1] * 100)}%)。${Math.round(mid * 100)}%にセットしました。テスト投げで確かめてみてください` + (S.cats.length || S.salary.length ? "（ねこ・台パンはタイミングで変わります）" : "");
+    $("result").className = "ok";
+  });
+  $("fit").addEventListener("click", () => { zoom = 1; layout(); wrap.scrollLeft = 0; });
+  window.addEventListener("pointerup", () => { if (sim) sim.brakeHeld = false; });
+
+  function finish(kind, text) {
+    sim.st = "done"; sim.msg = text; sim.kind = kind;
+    if (sim.headless) return;
+    const r = $("result");
+    r.textContent = text;
+    r.className = kind;
+  }
+  function shatter(why) { sim.fx.push({ x: sim.x, y: sim.y, t: 0 }); finish("bad", "💥 粉砕! " + why); }
+  const inGap = x => S.gaps.some(g => x > g.x0 && x < g.x1);
+  function solids() {
+    const gs = S.gaps.slice().sort((a, b) => a.x0 - b.x0), out = [];
+    let at = 0;
+    for (const g of gs) { if (g.x0 > at + 0.02) out.push([at, g.x0]); at = Math.max(at, g.x1); }
+    if (S.len > at + 0.02) out.push([at, S.len]);
+    return out;
+  }
+  const overCounter = x => x > EDGE && x < S.len - EDGE && !inGap(x);
+  function land() {
+    const s = sim, sl = slope(s.x), n = Math.sqrt(1 + sl * sl);
+    const impact = (sl * s.vx - s.vy) / n;
+    s.y = H(s.x);
+    let tilt = ((s.rot - Math.atan(sl) * 180 / Math.PI) % 360 + 540) % 360 - 180;
+    const bounce = trampAt(s.x);
+    if (bounce > 0 && !s.slam && impact > 1.5) {   // trampoline: never breaks, sends it back up upright
+      s.y += 0.005; s.vx *= 0.98; s.vy = Math.min(impact * bounce + 0.5, 20);
+      s.rot = Math.atan(sl) * 180 / Math.PI; s.rotVel = 0; s.boing = 0.4; return;
+    }
+    if (s.slam) return shatter("(叩きつけた)");
+    if (impact > BREAK) return shatter("(着地が強すぎた)");
+    if (Math.abs(tilt) > TOPPLE || (Math.abs(tilt) > ROCK && impact > ROCK_IMPACT)) return shatter("(傾いて倒れた)");
+    const vx = (s.vx + sl * s.vy) / (n * n) * 0.9;
+    s.rot = Math.atan(sl) * 180 / Math.PI;
+    if (impact > HOP) { s.vx = vx; s.vy = vx * sl + impact * 0.28; s.y += 0.001; s.rotVel = -Math.sign(vx) * impact * 25; return; }
+    s.vx = vx; s.vy = vx * sl; s.rotVel = 0; s.st = "slide";
+  }
+  const trampAt = x => { for (const t of S.tramps) if (x >= t.x0 && x <= t.x1) return t.bounce; return 0; };
+  // springs and cannons act on a glass passing over them (same rules as Glass.Launchers)
+  function launchers(px) {
+    const s = sim;
+    if ((s.st !== "air" && s.st !== "slide") || s.falling) return;
+    const crossed = x => (px < x && s.x >= x) || (px > x && s.x <= x);
+    for (const o of S.springs) {
+      if (!crossed(o.x) || s.y > H(o.x) + 0.25) continue;
+      s.st = "air"; s.y = Math.max(s.y, H(o.x) + 0.01); s.vy = o.pow; s.rot = 0; s.rotVel = 0; s.boing = 0.4; o.kick = 0.4; return;
+    }
+    for (const o of S.cannons) {
+      if (!crossed(o.x) || s.y > H(o.x) + 0.45) continue;
+      const a = o.ang * Math.PI / 180;
+      s.st = "air"; s.x = o.x; s.y = H(o.x) + 0.3; s.vx = Math.cos(a) * o.spd; s.vy = Math.sin(a) * o.spd; s.rot = 0; s.rotVel = 0; o.kick = 0.4; return;
+    }
+  }
+  function step(dt) {
+    const px0 = sim.x;
+    stepMotion(dt);
+    if (sim.st === "air" || sim.st === "slide") launchers(px0);
+  }
+  function stepMotion(dt) {
+    const s = sim;
+    s.t += dt;
+    if (s.st === "air") {
+      const px = s.x, py = s.y;
+      s.vy -= G * dt; s.vx += windAcc(s.x) * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      s.rotVel *= Math.exp(-0.15 * dt); s.rot += s.rotVel * dt;
+      if (overCounter(s.x) && py >= H(px) - 0.02 && s.y <= H(s.x)) land();
+      else if (overCounter(s.x) && !overCounter(px) && s.y < H(s.x) - 0.02 && s.y > FLOOR + 0.3) shatter("(カウンターの角にぶつかった)");
+      else if (s.y <= FLOOR) { s.y = FLOOR; shatter("(床に落ちた)"); }
+      else if (s.x > S.len + 9 || s.x < -9) shatter("(遠くへ飛んでいった)");
+    } else if (s.st === "slide") {
+      const sl = slope(s.x), c = 1 / Math.sqrt(1 + sl * sl), gA = -G * sl * c;
+      let u = s.vx / c;
+      const belt = beltAcc(s.x) + windAcc(s.x), fric = fricAt(s.x);
+      s.braking = s.brakeHeld && s.budget > 0;
+      if (s.braking) s.budget -= dt;
+      if (Math.abs(u) < 0.05 && Math.abs(gA + belt) <= fric) { s.vx = s.vy = 0; s.st = "stopped"; return; }
+      u += gA * dt + belt * dt;
+      const fr = (fric + (s.braking ? BRAKE_DECEL : 0)) * dt;
+      u = Math.abs(u) <= fr ? 0 : u - Math.sign(u) * fr;
+      const vy0 = s.vx * sl, y0 = s.y;
+      s.vx = u * c; s.x += s.vx * dt;
+      const yS = H(s.x), yFree = y0 + vy0 * dt - 0.5 * G * dt * dt;
+      if (!overCounter(s.x)) { const gap = s.x > 0 && s.x < S.len; s.st = "air"; s.vy = vy0; s.rotVel = -Math.sign(s.vx) * (gap ? 40 : 260); s.falling = !gap; }
+      else if (yS < yFree - 0.0005) { s.st = "air"; s.y = yFree; s.vy = vy0 - G * dt; s.rotVel = clamp(curv(s.x) * s.vx / (1 + sl * sl) * 180 / Math.PI, -120, 120); }
+      else { s.y = yS; s.vy = s.vx * slope(s.x); s.rot = Math.atan(slope(s.x)) * 180 / Math.PI; }
+    }
+    if (s.st === "air" && s.falling) { /* off the end: no more landings */ s.falling = !overCounter(s.x); }
+    // bottles (swept)
+    if (s.st === "air" || s.st === "slide") {
+      const a = Math.min(s.lastX, s.x), b = Math.max(s.lastX, s.x);
+      for (const bx of S.bottles) if (bx + 0.16 >= a && bx - 0.16 <= b && s.y < H(bx) + 0.5) { s.x = bx; return shatter("(ボトルにぶつかった)"); }
+      for (const c of S.cats) { const cx = catX(c, clock); if (catIn(c, clock) && Math.abs(cx - s.x) < 0.22 && s.y < H(cx) + 0.35) return shatter("(ねこにぶつかった ニャッ!?)"); }
+    }
+    s.lastX = s.x;
+    if (s.st === "stopped") {
+      const d = Math.abs(s.x - S.crush);
+      if (d <= GOAL_HALF) { const p = goalPoints(d); clearedCode = clearKey(); try { localStorage.setItem("barslide-cleared", clearedCode); } catch (e) {} finish("ok", `💘 届いた! あの人から ${d.toFixed(2)}m … ${p}点 ${d <= PERFECT ? "(完璧!!)" : ""}`); }
+      else finish("meh", s.x < S.crush ? `届かない… (あと ${(S.crush - s.x).toFixed(2)}m)` : `行きすぎ… (${(s.x - S.crush).toFixed(2)}m 先)`);
+    }
+  }
+  // salarymen slam on the shared clock; a glass under the fist is done for
+  function salaryFrac(m, t) { const f = (t / m.period + m.phase) % 1; return f < 0 ? f + 1 : f; }
+  function checkSlams(t0, t1) {
+    for (let i = 0; i < S.salary.length; i++) {
+      const m = S.salary[i];
+      if (!m.trig) continue;
+      if (!sim || sim.st === "done") continue;
+      sim.trig = sim.trig || {};
+      if (sim.trig[i] == null && sim.x >= m.x + 0.1) sim.trig[i] = t1;
+      const at = sim.trig[i] != null ? sim.trig[i] + m.delay : null;
+      if (at != null && at > t0 && at <= t1) {
+        m.flash = 0.25;
+        const live = sim.st === "air" || sim.st === "slide" || sim.st === "stopped";
+        if (live && Math.abs(sim.x - (m.x + 0.1)) < 0.45 && sim.y < H(m.x + 0.1) + 0.7) shatter("(台パンに巻き込まれた)");
+      }
+    }
+    for (const m of S.salary) {
+      if (m.trig) continue;
+      const f0 = salaryFrac(m, t0), f1 = salaryFrac(m, t1);
+      const crossed = f0 < 0.9 ? (f1 >= 0.9 || f1 < f0) : (f1 < f0 && f1 >= 0.9);
+      if (crossed) {
+        m.flash = 0.25;
+        if (sim && (sim.st === "air" || sim.st === "slide") && Math.abs(sim.x - (m.x + 0.1)) < 0.45 && sim.y < H(m.x + 0.1) + 0.7) shatter("(台パンに巻き込まれた)");
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ drawing
+  function drawPerson(x, col, label, raise) {
+    const g = Y(H(x)), u = sx / 40;
+    ctx.save();
+    ctx.translate(X(x), g);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.roundRect(-9 * u, -58 * u, 18 * u, 34 * u, 7 * u); ctx.fill();          // body
+    ctx.beginPath(); ctx.arc(0, -68 * u, 9 * u, 0, Math.PI * 2); ctx.fillStyle = "#f1c7a6"; ctx.fill();
+    if (raise != null) {   // salaryman's arm
+      ctx.strokeStyle = col; ctx.lineWidth = 6 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(4 * u, -52 * u); ctx.lineTo(10 * u, -(4 + raise * 46) * u); ctx.stroke();
+      ctx.fillStyle = "#f1c7a6"; ctx.beginPath(); ctx.arc(10 * u, -(4 + raise * 46) * u, 5 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#c01822"; ctx.fillRect(-2 * u, -56 * u, 4 * u, 16 * u);   // tie
+    }
+    ctx.fillStyle = "#ffebcb"; ctx.font = `${Math.max(10, 11 * u)}px TMW, system-ui`; ctx.textAlign = "center";
+    ctx.fillText(label, 0, -82 * u);
+    ctx.restore();
+  }
+  function draw(dt) {
+    const c = ctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, Hc);
+    // grid
+    c.strokeStyle = "rgba(255,255,255,0.05)"; c.lineWidth = 1;
+    for (let x = 0; x <= S.len; x += 1) { c.beginPath(); c.moveTo(X(x), 0); c.lineTo(X(x), Hc); c.stroke(); }
+    c.fillStyle = "rgba(255,235,203,0.35)"; c.font = "10px TMW, system-ui"; c.textAlign = "center";
+    for (let x = 0; x <= S.len; x += S.len > 100 ? 10 : S.len > 20 ? 5 : 2) c.fillText(x + "m", X(x), Hc - 4);
+    // floor
+    c.fillStyle = "#1a1024"; c.fillRect(0, Y(FLOOR), W, Hc);
+    c.strokeStyle = "#3a2448"; c.beginPath(); c.moveTo(0, Y(FLOOR)); c.lineTo(W, Y(FLOOR)); c.stroke();
+    // counter body + surface
+    const grd = c.createLinearGradient(0, Y(topH), 0, Y(FLOOR)); grd.addColorStop(0, "#6b2a3d"); grd.addColorStop(1, "#2a1018");
+    const vx0 = Math.max(0, toX(-20)), vx1 = Math.min(S.len, toX(W + 20));   // only what's on screen
+    for (const [a0, b0] of solids()) {
+      const a = Math.max(a0, vx0), b = Math.min(b0, vx1);
+      if (b <= a) continue;
+      c.beginPath(); c.moveTo(X(a), Y(FLOOR));
+      for (let x = a; x < b; x += STEP) c.lineTo(X(x), Y(H(x)));
+      c.lineTo(X(b), Y(H(b))); c.lineTo(X(b), Y(FLOOR)); c.closePath();
+      c.fillStyle = grd; c.fill();
+      c.strokeStyle = "#ff8fb6"; c.lineWidth = 3; c.beginPath();
+      c.moveTo(X(a), Y(H(a)));
+      for (let x = a; x < b; x += STEP) c.lineTo(X(x), Y(H(x)));
+      c.lineTo(X(b), Y(H(b))); c.stroke();
+    }
+    for (let i = 0; i < S.gaps.length; i++) {
+      const g = S.gaps[i], sel = selected && selected.kind === "gap" && selected.i === i;
+      c.strokeStyle = sel ? "#fff" : "rgba(255,143,182,0.5)"; c.setLineDash([4, 4]); c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(X(g.x0), Y(H(g.x0))); c.lineTo(X(g.x1), Y(H(g.x1))); c.stroke(); c.setLineDash([]);
+      c.fillStyle = "#ff8fb6"; c.font = "12px TMW, system-ui"; c.textAlign = "center"; c.fillText("✂", X((g.x0 + g.x1) / 2), Y(H((g.x0 + g.x1) / 2)) - 6);
+    }
+    // goal zone
+    const g0 = Math.max(0, S.crush - GOAL_HALF), g1 = Math.min(S.len, S.crush + GOAL_HALF);
+    c.fillStyle = "rgba(255,79,154,0.25)";
+    c.beginPath();
+    for (let x = g0; x <= g1; x += STEP) c.lineTo(X(x), Y(H(x)) - 8);
+    for (let x = g1; x >= g0; x -= STEP) c.lineTo(X(x), Y(H(x)));
+    c.fill();
+    c.strokeStyle = "#ff4f9a"; c.lineWidth = 2;
+    for (const gx of [g0, g1, S.crush]) { c.beginPath(); c.moveTo(X(gx), Y(H(gx)) - (gx === S.crush ? 16 : 10)); c.lineTo(X(gx), Y(H(gx))); c.stroke(); }
+    // belts
+    for (let i = 0; i < S.belts.length; i++) {
+      const b = S.belts[i], sel = selected && selected.kind === "belt" && selected.i === i;
+      c.strokeStyle = sel ? "#ffffff" : "#222"; c.lineWidth = 8; c.lineCap = "butt"; c.beginPath();
+      for (let x = b.x0; x <= b.x1 + 1e-6; x += STEP) { const px = X(x), py = Y(H(x)) - 4; x === b.x0 ? c.moveTo(px, py) : c.lineTo(px, py); }
+      c.stroke();
+      c.fillStyle = b.acc >= 0 ? "#ffb24a" : "#4be6e2";
+      const dir = Math.sign(b.acc) || 1, span = b.x1 - b.x0;
+      for (let k = 0; k < span / 0.4; k++) {
+        const x = b.x0 + ((k * 0.4 + clock * dir * (1 + Math.abs(b.acc) * 0.1)) % span + span) % span;
+        const px = X(x), py = Y(H(x)) - 4;
+        c.beginPath(); c.moveTo(px - 3 * dir, py - 3); c.lineTo(px + 3 * dir, py); c.lineTo(px - 3 * dir, py + 3); c.fill();
+      }
+    }
+    // shape points
+    if (tool === "shape" || (selected && selected.kind === "pt")) {
+      for (let i = 0; i < S.pts.length; i++) {
+        const p = S.pts[i], sel = selected && selected.kind === "pt" && selected.i === i;
+        c.fillStyle = sel ? "#ffffff" : "#4be6e2";
+        c.beginPath(); c.arc(X(p.x), Y(p.h), sel ? 7 : 5, 0, Math.PI * 2); c.fill();
+      }
+    }
+    // ice / sticky patches
+    for (let i = 0; i < S.patches.length; i++) {
+      const p = S.patches[i], sel = selected && selected.kind === "patch" && selected.i === i, ice = p.fric < S.fric;
+      c.strokeStyle = sel ? "#fff" : ice ? "rgba(90,170,255,0.9)" : "rgba(120,70,20,0.95)"; c.lineWidth = 6; c.beginPath();
+      for (let x = p.x0; x <= p.x1 + 1e-6; x += STEP) { const px = X(x), py = Y(H(x)) - 2; x === p.x0 ? c.moveTo(px, py) : c.lineTo(px, py); }
+      c.stroke();
+      c.fillStyle = ice ? "#8cc8ff" : "#c08040"; c.font = "11px TMW, system-ui"; c.textAlign = "center";
+      c.fillText(ice ? "水びたし" : "ベタベタ", X((p.x0 + p.x1) / 2), Y(H((p.x0 + p.x1) / 2)) + 14);
+    }
+    // fans: the fan at the upwind end, drifting wind lines over the zone
+    for (let i = 0; i < S.fans.length; i++) {
+      const f = S.fans[i], sel = selected && selected.kind === "fan" && selected.i === i, dir = Math.sign(f.acc) || 1, span = Math.max(0.1, f.x1 - f.x0);
+      const fx = dir > 0 ? f.x0 : f.x1, u = sx / 40;
+      c.strokeStyle = sel ? "#fff" : "#9fd6ff"; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(X(fx), Y(H(fx))); c.lineTo(X(fx), Y(H(fx)) - 16 * u); c.stroke();
+      c.beginPath(); c.arc(X(fx), Y(H(fx)) - 22 * u, 7 * u, 0, Math.PI * 2); c.stroke();
+      for (let k = 0; k < 3; k++) { const a = clock * 20 * dir + k * 2.09; c.beginPath(); c.moveTo(X(fx), Y(H(fx)) - 22 * u); c.lineTo(X(fx) + Math.cos(a) * 6 * u, Y(H(fx)) - 22 * u + Math.sin(a) * 6 * u); c.stroke(); }
+      c.strokeStyle = "rgba(180,220,255,0.5)";
+      for (let k = 0; k < Math.max(2, span / 0.6); k++) {
+        const t = ((k * 0.6 / span + clock * (0.5 + Math.abs(f.acc) * 0.06)) % 1), x = dir > 0 ? f.x0 + t * span : f.x1 - t * span, y = Y(H(x)) - 10 - (k % 3) * 7;
+        c.beginPath(); c.moveTo(X(x) - 8 * dir, y); c.lineTo(X(x) + 8 * dir, y); c.stroke();
+      }
+    }
+    // cats
+    for (let i = 0; i < S.cats.length; i++) {
+      const ct = S.cats[i], sel = selected && selected.kind === "cat" && selected.i === i, x = catX(ct, clock), u = sx / 40;
+      c.globalAlpha = catIn(ct, clock) ? 1 : 0.35;   // on the rear lane: out of the way
+      const ahead = catX(ct, clock + 0.05), dir = ahead >= x ? 1 : -1;
+      c.strokeStyle = "rgba(255,235,203,0.25)"; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(X(ct.x0), Y(H(ct.x0)) + 6); c.lineTo(X(ct.x1), Y(H(ct.x1)) + 6); c.stroke(); c.setLineDash([]);
+      c.fillStyle = sel ? "#ffd27a" : "#e0903a";
+      const gx = X(x), gy = Y(H(x));
+      c.beginPath(); c.ellipse(gx, gy - 6 * u, 9 * u, 5 * u, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(gx + 9 * u * dir, gy - 11 * u, 4.5 * u, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(gx + 7 * u * dir, gy - 14 * u); c.lineTo(gx + 8 * u * dir, gy - 19 * u); c.lineTo(gx + 11 * u * dir, gy - 15 * u); c.fill();
+      c.strokeStyle = c.fillStyle; c.lineWidth = 2; c.beginPath(); c.moveTo(gx - 8 * u * dir, gy - 7 * u); c.quadraticCurveTo(gx - 14 * u * dir, gy - 18 * u, gx - 10 * u * dir, gy - 20 * u); c.stroke();
+    }
+    c.globalAlpha = 1;
+    // bartenders, behind the counter (drawn faint so the track stays readable)
+    for (let i = 0; i < S.barmen.length; i++) {
+      const x = S.barmen[i], g = Y(H(x)), u = sx / 40, sel = selected && selected.kind === "barman" && selected.i === i;
+      c.save(); c.globalAlpha = sel ? 1 : 0.55;
+      c.fillStyle = "#1c1c22"; c.beginPath(); c.roundRect(X(x) - 9 * u, g - 46 * u, 18 * u, 40 * u, 6 * u); c.fill();
+      c.fillStyle = "#f4f0ea"; c.fillRect(X(x) - 3 * u, g - 44 * u, 6 * u, 14 * u);
+      c.fillStyle = "#c01822"; c.fillRect(X(x) - 4 * u, g - 45 * u, 8 * u, 3 * u);
+      c.fillStyle = "#f1c7a6"; c.beginPath(); c.arc(X(x), g - 55 * u, 8 * u, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#ffebcb"; c.font = `${Math.max(10, 11 * u)}px TMW, system-ui`; c.textAlign = "center"; c.fillText("バーテンダー", X(x), g - 68 * u);
+      c.restore();
+    }
+    // bottles
+    for (let i = 0; i < S.bottles.length; i++) {
+      const x = S.bottles[i], g = Y(H(x)), u = sx / 40, sel = selected && selected.kind === "bottle" && selected.i === i;
+      c.fillStyle = sel ? "#9dffb8" : "#2f8a4c";
+      c.fillRect(X(x) - 4 * u, g - 16 * u, 8 * u, 16 * u); c.fillRect(X(x) - 1.5 * u, g - 24 * u, 3 * u, 8 * u);
+    }
+    // the back wall: posters, signs, lamps and shelves, faint so the track stays readable
+    for (let i = 0; i < S.wall.length; i++) {
+      const o = S.wall[i], [w, h] = wallSize(o), cx = X(o.x), cy = Y(wallH(o.y)), pw = w * sx, ph = h * sx, col = DECO_COL[o.c] || "#fff";
+      const sel = selected && selected.kind === "wall" && selected.i === i;
+      c.save(); c.globalAlpha = sel ? 1 : 0.6;
+      if (o.k === "poster") {
+        c.fillStyle = "#3a2a20"; c.fillRect(cx - pw / 2 - 3, cy - ph / 2 - 3, pw + 6, ph + 6);
+        const im = imgCache(o.img);
+        if (im && im.complete && im.width) c.drawImage(im, cx - pw / 2, cy - ph / 2, pw, ph);
+        else { c.fillStyle = "#eee0c6"; c.fillRect(cx - pw / 2, cy - ph / 2, pw, ph); c.fillStyle = "#4a3020"; c.font = `${Math.max(9, Math.min(ph * 0.3, 14))}px TMW, system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(o.t || "ポスター", cx, cy, pw - 4); }
+      } else if (o.k === "sign") {
+        c.fillStyle = "#120818"; c.fillRect(cx - pw / 2, cy - ph / 2, pw, ph); c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(cx - pw / 2, cy - ph / 2, pw, ph);
+        c.fillStyle = col; c.font = `bold ${Math.max(9, Math.min(ph * 0.55, 16))}px TMW, system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(o.t || "看板", cx, cy, pw - 4);
+      } else if (o.k === "light") {
+        const gr = c.createRadialGradient(cx, cy, 0, cx, cy, 30 * o.s); gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, 30 * o.s, 0, Math.PI * 2); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI * 2); c.fill();
+      } else {
+        c.fillStyle = "#5a3424"; c.fillRect(cx - pw / 2, cy + ph / 2 - 4, pw, 4);
+        for (let bx = cx - pw / 2 + 6; bx < cx + pw / 2 - 4; bx += 9) { c.fillStyle = `hsl(${(bx * 37) % 360},55%,55%)`; c.fillRect(bx, cy + ph / 2 - 4 - 14, 5, 14); }
+      }
+      if (sel) { c.strokeStyle = "#fff"; c.setLineDash([3, 3]); c.strokeRect(cx - Math.max(14, pw / 2) - 2, cy - Math.max(14, ph / 2) - 2, Math.max(28, pw) + 4, Math.max(28, ph) + 4); c.setLineDash([]); }
+      c.restore();
+    }
+    // decorations (behind everything else that matters)
+    for (let i = 0; i < S.deco.length; i++) {
+      const o = S.deco[i], x = o.x, g = Y(H(clamp(x, 0, S.len))), u = sx / 40, sel = selected && selected.kind === "deco" && selected.i === i, col = DECO_COL[o.c] || "#fff";
+      c.save(); c.globalAlpha = 0.85;
+      c.font = `${Math.max(12, 16 * u)}px TMW, system-ui`; c.textAlign = "center";
+      if (o.k === "sign") {
+        c.fillStyle = "#140a1c"; c.strokeStyle = col; c.lineWidth = 2;
+        const w = Math.max(40, (o.t.length || 3) * 9 * u + 12);
+        c.fillRect(X(x) - w / 2, g - 34 * u, w, 18 * u); c.strokeRect(X(x) - w / 2, g - 34 * u, w, 18 * u);
+        c.fillStyle = col; c.font = `${Math.max(10, 11 * u)}px TMW, system-ui`; c.fillText(o.t || "看板", X(x), g - 21 * u);
+        c.beginPath(); c.moveTo(X(x), g - 16 * u); c.lineTo(X(x), g); c.stroke();
+      } else if (o.k === "arrow") {
+        c.fillStyle = col; c.fillText(o.d > 0 ? "➡" : "⬅", X(x), g + 14 * u);
+      } else if (o.k === "light") {
+        const gr = c.createRadialGradient(X(x), g, 0, X(x), g, 26 * u); gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = gr; c.fillRect(X(x) - 26 * u, g - 26 * u, 52 * u, 30 * u); c.fillText("💡", X(x), g - 30 * u);
+      } else c.fillText({ candle: "🕯", liquor: "🥃", plant: "🪴", heart: "💗" }[o.k], X(x), g - 4 * u);
+      if (sel) { c.globalAlpha = 1; c.strokeStyle = "#fff"; c.lineWidth = 1; c.strokeRect(X(x) - 13, g - 36 * u, 26, 40 * u); }
+      c.restore();
+    }
+    // trampolines
+    for (let i = 0; i < S.tramps.length; i++) {
+      const t = S.tramps[i], sel = selected && selected.kind === "tramp" && selected.i === i;
+      c.strokeStyle = sel ? "#fff" : "#3d7bff"; c.lineWidth = 6; c.beginPath();
+      for (let x = t.x0; x <= t.x1 + 1e-6; x += STEP) { const px = X(x), py = Y(H(x)) - 3; x === t.x0 ? c.moveTo(px, py) : c.lineTo(px, py); }
+      c.stroke();
+      c.fillStyle = "#8fb4ff"; c.font = "11px TMW, system-ui"; c.textAlign = "center"; c.fillText("トランポリン", X((t.x0 + t.x1) / 2), Y(H((t.x0 + t.x1) / 2)) + 14);
+    }
+    // springs
+    for (let i = 0; i < S.springs.length; i++) {
+      const o = S.springs[i], g = Y(H(o.x)), u = sx / 40, sel = selected && selected.kind === "spring" && selected.i === i;
+      const k = o.kick > 0 ? (o.kick -= dt, Math.sin(o.kick * 40) * o.kick) : 0;
+      c.strokeStyle = sel ? "#fff" : "#c8ccd6"; c.lineWidth = 2; c.beginPath();
+      const hgt = (14 - k * 18) * u;
+      for (let j = 0; j <= 6; j++) c.lineTo(X(o.x) + (j % 2 ? 5 : -5) * u, g - j * hgt / 6);
+      c.stroke(); c.fillStyle = "#e0303c"; c.fillRect(X(o.x) - 7 * u, g - hgt - 3 * u, 14 * u, 3 * u);
+    }
+    // tray men (おぼん返しおじさん)
+    for (let i = 0; i < S.cannons.length; i++) {
+      const o = S.cannons[i], g = Y(H(o.x)), u = sx / 40, sel = selected && selected.kind === "cannon" && selected.i === i, a = o.ang * Math.PI / 180;
+      const k = o.kick > 0 ? (o.kick -= dt, Math.min(1, o.kick * 4)) : 0;
+      // him, a little behind the counter line
+      c.save(); c.globalAlpha = 0.9;
+      c.fillStyle = sel ? "#e8c89a" : "#8c6a46"; c.fillRect(X(o.x) - 9 * u, g - 30 * u, 18 * u, 18 * u);
+      c.fillStyle = "#f0c8a0"; c.beginPath(); c.arc(X(o.x), g - 37 * u, 7 * u, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#b9b6b0"; c.fillRect(X(o.x) - 7 * u, g - 44 * u, 14 * u, 3 * u);
+      c.restore();
+      // the tray: flat, flicked up to the launch angle when it fires
+      c.save(); c.translate(X(o.x), g - 2 * u); c.rotate(-(a - Math.PI / 2) * k);
+      c.strokeStyle = sel ? "#fff" : "#c9ccd4"; c.lineWidth = 3 * u; c.beginPath(); c.moveTo(-9 * u, 0); c.lineTo(9 * u, 0); c.stroke(); c.restore();
+      // where it sends the glass: a dotted arc
+      c.strokeStyle = sel ? "rgba(255,220,120,0.75)" : "rgba(255,200,120,0.35)"; c.setLineDash([2, 4]); c.beginPath();
+      for (let tt = 0; tt < 1.2; tt += 0.04) { const xx = o.x + Math.cos(a) * o.spd * tt, yy = H(o.x) + 0.3 + Math.sin(a) * o.spd * tt - 0.5 * G * tt * tt; if (yy < FLOOR) break; c.lineTo(X(xx), Y(yy)); }
+      c.stroke(); c.setLineDash([]);
+      if (sel) {   // drag this to aim
+        const [hx, hy] = aimHandle(o);
+        c.strokeStyle = "#ffd25a"; c.lineWidth = 2; c.beginPath(); c.moveTo(X(o.x), Y(H(o.x) + 0.3)); c.lineTo(hx, hy); c.stroke();
+        c.fillStyle = "#ffd25a"; c.beginPath(); c.arc(hx, hy, 11, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#1a0710"; c.font = "bold 10px TMW, system-ui"; c.textAlign = "center"; c.fillText(Math.round(o.ang) + "°", hx, hy - 12);
+      }
+    }
+    // people
+    drawPerson(S.hero, "#2b6b86", "主人公");
+    drawPerson(S.crush, "#a3204e", "あの人 ♥");
+    for (let i = 0; i < S.salary.length; i++) {
+      const m = S.salary[i], f = salaryFrac(m, clock);
+      let raise = f < 0.58 ? 0.1 : f < 0.87 ? 0.1 + 0.9 * ((f - 0.58) / 0.29) : 0;
+      if (m.trig) { const tt = sim && sim.trig && sim.trig[i] != null ? (clock - sim.trig[i]) / m.delay : -1; raise = tt < 0 ? 0.1 : tt < 1 ? 0.1 + 0.9 * tt : tt < 1 + 0.5 / m.delay ? 0 : 0.1; }
+      const sel = selected && selected.kind === "salary" && selected.i === i;
+      drawPerson(m.x, sel ? "#6a6f80" : "#3a3c46", "台パン男", raise);
+      if (m.flash > 0) {
+        m.flash -= dt;
+        c.fillStyle = `rgba(255,235,203,${m.flash * 3})`; c.font = "bold 14px TMW, system-ui"; c.textAlign = "center";
+        c.fillText("ドン!", X(m.x + 0.1), Y(H(m.x)) - 10);
+        c.strokeStyle = `rgba(255,235,203,${m.flash * 3})`; c.beginPath(); c.arc(X(m.x + 0.1), Y(H(m.x + 0.1)), 0.45 * sx * (1.2 - m.flash * 2), Math.PI, 2 * Math.PI); c.stroke();
+      }
+    }
+    // selection marker for hero/crush
+    if (selected && (selected.kind === "hero" || selected.kind === "crush")) {
+      const x = S[selected.kind]; c.strokeStyle = "#fff"; c.lineWidth = 1; c.strokeRect(X(x) - 14, Y(H(x) + 2.1), 28, 2.1 * sx);
+    }
+    // the test glass
+    if (sim) {
+      for (let i = 0; i < sim.trail.length; i++) {
+        const [tx, ty] = sim.trail[i];
+        c.fillStyle = `rgba(255,235,203,${0.15 + 0.5 * i / sim.trail.length})`;
+        c.fillRect(X(tx) - 1, Y(ty) - 1, 2, 2);
+      }
+      if (sim.st !== "done" || !sim.fx.length) {
+        const u = sx / 40;
+        c.save(); c.translate(X(sim.x), Y(sim.y)); c.rotate(-sim.rot * Math.PI / 180);
+        if (sim.braking) { c.fillStyle = "rgba(180,110,255,0.45)"; c.beginPath(); c.arc(0, -10 * u, 16 * u, 0, Math.PI * 2); c.fill(); }
+        c.strokeStyle = "#ffebcb"; c.lineWidth = 1.5; c.fillStyle = "rgba(200,20,60,0.85)";
+        c.beginPath(); c.moveTo(-6 * u, -18 * u); c.quadraticCurveTo(-6 * u, -9 * u, 0, -8 * u); c.quadraticCurveTo(6 * u, -9 * u, 6 * u, -18 * u); c.closePath(); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(0, -8 * u); c.lineTo(0, 0); c.moveTo(-4 * u, 0); c.lineTo(4 * u, 0); c.stroke();
+        c.restore();
+      }
+      for (const f of sim.fx) {
+        f.t += dt;
+        for (let k = 0; k < 14; k++) {
+          const a = k / 14 * Math.PI * 2, r = f.t * 80 * (0.6 + (k % 3) * 0.3);
+          c.fillStyle = `rgba(255,${120 + k * 9},${180 - k * 5},${Math.max(0, 1 - f.t)})`;
+          c.fillRect(X(f.x) + Math.cos(a) * r, Y(f.y) - 8 + Math.sin(a) * r * 0.6 + f.t * f.t * 120, 3, 3);
+        }
+      }
+      if (sim.st !== "done") {
+        c.fillStyle = "#c9a6ff"; c.font = "11px TMW, system-ui"; c.textAlign = "left";
+        c.fillText("念力 " + "■".repeat(Math.ceil(Math.max(0, sim.budget) / BRAKE_BUDGET * 5)), 8, 16);
+      }
+    }
+  }
+
+  let last = performance.now(), physAcc = 0;
+  const PHYS = 1 / 240;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const t0 = clock; clock += dt;
+    if (sim && sim.st !== "done" && sim.st !== "stopped") {
+      // fixed 1/240 s steps, exactly like the game, so the test throw matches it
+      physAcc += dt;
+      let a = t0;
+      while (physAcc >= PHYS && sim.st !== "done" && sim.st !== "stopped") {
+        physAcc -= PHYS;
+        step(PHYS);
+        if (sim.st !== "done") checkSlams(a, a + PHYS);
+        a += PHYS;
+      }
+      if (sim.st !== "done" && sim.st !== "stopped") { sim.trail.push([sim.x, sim.y + 0.05]); if (sim.trail.length > 400) sim.trail.shift(); }
+      if (sim.st === "stopped") step(0);
+    } else checkSlams(t0, clock);
+    draw(dt);
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------ buttons
+  function toast(t) { const e = $("toast"); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.opacity = 0, 1600); }
+  $("play").addEventListener("click", () => { save(); location.href = playUrl(); });
+  $("copy").addEventListener("click", async () => {
+    const u = playUrl();
+    try { await navigator.clipboard.writeText(u); toast("URLをコピーしました"); }
+    catch (e) { prompt("このURLをコピーしてください", u); }
+  });
+  // ------------------------------------------------------------ みんなのステージ (stages.php)
+  const API = "../stages.php", gameUrl = id => new URL("../?id=" + id, location.href).href;
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  async function api(q, body) {
+    const r = await fetch(API + (q || ""), body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+    return r.json();
+  }
+  const isCleared = () => clearedCode && clearedCode === clearKey();
+  function openUpload() {
+    $("upForm").style.display = ""; $("upDone").style.display = "none"; $("upMsg").textContent = "";
+    $("upName").value = S.name || "";
+    try { $("upAuthor").value = localStorage.getItem("barslide-name") || ""; } catch (e) {}
+    const ok = isCleared();
+    $("upCheck").innerHTML = ok ? "✅ クリアチェック済み（テスト投げであの人に届きました）"
+      : "⚠️ まだクリアチェックが済んでいません。下の「テスト投げ」で一度あの人に届かせてから公開してください（変更したらもう一度）。";
+    $("upSend").disabled = !ok;
+    $("upModal").classList.add("show");
+  }
+  $("upload").addEventListener("click", openUpload);
+  $("upCancel").addEventListener("click", () => $("upModal").classList.remove("show"));
+  $("upClose").addEventListener("click", () => $("upModal").classList.remove("show"));
+  $("upSend").addEventListener("click", async () => {
+    if (!isCleared()) return;
+    const name = $("upName").value.trim(), author = $("upAuthor").value.trim();
+    if (name && name !== S.name) { S.name = name; $("name").value = name; save(); }
+    try { localStorage.setItem("barslide-name", author); } catch (e) {}
+    $("upSend").disabled = true; $("upMsg").textContent = "送信中…";
+    try {
+      const j = await api("", { act: "upload", code: encode(), name: S.name, author });
+      $("upSend").disabled = false;
+      if (j.error) { $("upMsg").textContent = j.error === "slow down" ? "続けて公開するには1分ほど待ってください" : j.error === "too many" ? "今日はもう公開できません（1日20個まで）" : "公開できませんでした"; return; }
+      $("upMsg").textContent = j.dup ? "同じステージがすでに公開されていました" : "";
+      $("upId").textContent = j.id;
+      $("upForm").style.display = "none"; $("upDone").style.display = "";
+      const u = gameUrl(j.id);
+      $("upX").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent("One Sho(o)t Barでステージ「" + S.name + "」を作りました! ステージID: " + j.id) + "&url=" + encodeURIComponent(u);
+      $("upCopy").onclick = async () => { try { await navigator.clipboard.writeText(u); toast("URLをコピーしました"); } catch (e) { prompt("このURLをコピーしてください", u); } };
+    } catch (e) { $("upSend").disabled = false; $("upMsg").textContent = "公開できませんでした（通信エラー）"; }
+  });
+
+  let brList = "new", brPage = 0;
+  function row(e) {
+    const rate = e.plays ? Math.round(100 * e.clears / e.plays) + "%" : "-";
+    const d = document.createElement("div"); d.className = "st";
+    d.innerHTML = `<div class="t"><b>${esc(e.name)}</b><small>${esc(e.author)} ・ ${e.len}m ・ ID ${e.id}<br>▶ ${e.plays}　💘 クリア率 ${rate}　👍 ${e.likes}</small></div>
+      <button class="play">▶ 遊ぶ</button><button class="edit">✏️</button>`;
+    d.querySelector(".play").onclick = () => { location.href = gameUrl(e.id); };
+    d.querySelector(".edit").onclick = () => loadShared(e.id);
+    return d;
+  }
+  async function browse(list, page) {
+    brList = list; brPage = page;
+    document.querySelectorAll(".tabs2 button[data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === list));
+    if (!page) $("brList").innerHTML = "";
+    $("brMsg").textContent = "よみこみ中…"; $("brMore").style.display = "none";
+    try {
+      const j = await api(`?list=${list}&page=${page}`);
+      j.items.forEach(e => $("brList").appendChild(row(e)));
+      $("brMsg").textContent = j.total ? "" : "まだ公開されたステージがありません。一番乗りのチャンス!";
+      $("brMore").style.display = j.more ? "" : "none";
+    } catch (e) { $("brMsg").textContent = "読み込めませんでした"; }
+  }
+  async function loadShared(id) {
+    try {
+      const j = await api("?id=" + encodeURIComponent(id));
+      if (j.error) { toast("そのIDのステージは見つかりません"); return; }
+      const d = decode(j.code);
+      if (!d) { toast("読み込めませんでした"); return; }
+      if (!confirm(`「${j.name}」をメーカーに読み込みます (編集中の内容は消えます)`)) return;
+      setStage(d); sim = null; $("brModal").classList.remove("show");
+    } catch (e) { toast("読み込めませんでした"); }
+  }
+  function openBrowse() { $("brModal").classList.add("show"); browse(brList, 0); }
+  $("browseTop").addEventListener("click", openBrowse);
+  $("brClose").addEventListener("click", () => $("brModal").classList.remove("show"));
+  $("brMore").addEventListener("click", () => browse(brList, brPage + 1));
+  document.querySelectorAll(".tabs2 button[data-l]").forEach(b => b.addEventListener("click", () => browse(b.dataset.l, 0)));
+  $("brGo").addEventListener("click", () => { const id = $("brId").value.trim().toUpperCase(); if (id) { location.href = gameUrl(id); } });
+  $("brId").addEventListener("keydown", e => { if (e.key === "Enter") $("brGo").click(); });
+  ["upModal", "brModal"].forEach(m => $(m).addEventListener("click", e => { if (e.target.id === m) $(m).classList.remove("show"); }));
+
+  for (let n = 1; n <= 2 + MORE.length; n++) { const o = document.createElement("option"); o.value = n; o.textContent = "ステージ" + n + " " + builtin(n).name; $("loadSel").appendChild(o); }
+  $("loadSel").addEventListener("change", e => {
+    const n = +e.target.value; e.target.value = "";
+    if (n && confirm("ステージ" + n + "を読み込みます (編集中の内容は消えます)")) { setStage(builtin(n)); sim = null; }
+  });
+  $("clear").addEventListener("click", () => { if (confirm("まっさらなカウンターにします (編集中の内容は消えます)")) { const s = builtin(1); s.name = ""; s.deco = []; setStage(s); sim = null; } });
+
+  // ------------------------------------------------------------ start
+  let init = null;
+  const m = location.hash.match(/s=([^&]+)/);
+  if (m) init = decode(decodeURIComponent(m[1]));
+  if (!init) { try { const j = localStorage.getItem("barslide-maker"); if (j) init = sanitize(JSON.parse(j)); } catch (e) {} }
+  if (!init) { init = builtin(1); init.name = "はじめてのカウンター"; init.pts = [{ x: 4, h: 0 }, { x: 6, h: 0.5 }, { x: 8, h: 0 }]; init.salary = [{ x: 9.5, period: 2, phase: 0 }]; }
+  setStage(init);
+  renderSel();
+  syncUndo();
+  const mid = location.hash.match(/id=([A-Za-z0-9]+)/);
+  if (mid) loadShared(mid[1]);
+  if (/browse/.test(location.hash)) openBrowse();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

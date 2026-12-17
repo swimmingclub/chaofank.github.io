@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0e0818">
+  <title>One Sho(o)t Bar</title>
+  <style>
+    @font-face { font-family: "TMW"; src: url("timemachine-wa-web.woff") format("woff"); font-display: swap; }
+    body, button, input, select, a { font-family: "TMW", "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic", sans-serif; }
+    html, body { margin: 0; height: 100%; background: #07040c; overflow: hidden; touch-action: none;
+      -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    /* fills the whole window: portrait on a phone, widescreen on a PC (the game lays itself out for either) */
+    #frame { position: absolute; inset: 0; width: 100vw; height: 100dvh; background: #0e0818; }
+    #unity-canvas { width: 100%; height: 100%; display: block; outline: none; }
+    #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; color: #ffebcb; font-family: "TMW", "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+      background: radial-gradient(ellipse at 50% 35%, #3a2140 0%, #0e0818 70%); transition: opacity .5s; }
+    #loading .glass { font-size: 64px; filter: drop-shadow(0 0 14px #ff4f9a); }
+    #loading .title { font-size: 26px; font-weight: 800; letter-spacing: .08em; text-shadow: 0 0 12px #ff4f9a; }
+    #loading .bar { width: 60%; max-width: 260px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+    #bar-fill { width: 0; height: 100%; background: linear-gradient(90deg, #4be6e2, #ffb24a, #ff4f9a); }
+    #loading .note { font-size: 13px; opacity: .7; }
+    #back { position: absolute; left: 10px; bottom: 10px; color: #ffebcb; opacity: .55; font: 12px "TMW", sans-serif; text-decoration: none; z-index: 2; }
+    #back:hover { opacity: 1; }
+    #fullscreen { position: absolute; right: 10px; bottom: 56px; z-index: 5; display: flex; align-items: center; gap: 6px;
+      padding: 8px 12px; border: 1px solid rgba(255,235,203,.35); border-radius: 999px; background: rgba(14,8,24,.72);
+      color: #ffebcb; font: 13px "TMW", sans-serif; cursor: pointer; transition: opacity .6s; }
+    #fullscreen:hover { background: rgba(255,79,154,.35); }
+    #fullscreen.gone { opacity: 0; pointer-events: none; }
+    /* menu: bottom right, holds ranking / maker / みんなのステージ */
+    #menuBtn { position: absolute; right: 10px; bottom: 10px; z-index: 6; color: #ffebcb; background: rgba(23,13,34,.82); font: bold 14px "TMW", sans-serif;
+      border: 1px solid rgba(255,235,203,.4); border-radius: 14px; padding: 8px 14px; cursor: pointer; }
+    #menuBtn:hover, #menuBtn.open { border-color: #ff4f9a; }
+    #menuBtn .dot { display: none; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: #ffb24a; box-shadow: 0 0 8px #ffb24a; }
+    #menuBtn.ready .dot { display: block; }
+    #menu { position: absolute; right: 10px; bottom: 56px; z-index: 6; display: none; flex-direction: column; gap: 6px; min-width: 210px;
+      background: rgba(23,13,34,.96); border: 1px solid #ff4f9a; border-radius: 14px; padding: 10px; box-shadow: 0 0 30px rgba(255,79,154,.3); }
+    #menu.show { display: flex; }
+    #menu a, #menu button { display: block; text-align: left; color: #ffebcb; background: #24142f; border: 1px solid #3a2448; border-radius: 10px;
+      padding: 9px 12px; font: 14px "TMW", sans-serif; text-decoration: none; cursor: pointer; }
+    #menu a:hover, #menu button:hover { border-color: #ff4f9a; }
+    #menu #rankBtn.ready { color: #ffd27a; font-weight: bold; border-color: #ffb24a; }
+    #menu .info { color: #a58fb0; font: 12px "TMW", sans-serif; padding: 0 2px 4px; }
+    #menu .info b { color: #ffebcb; }
+    #endCard { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 5; display: none; gap: 8px; flex-wrap: wrap; justify-content: center; width: min(92vw, 460px); }
+    #endCard.show { display: flex; }
+    #endCard a { flex: 1; min-width: 180px; text-align: center; color: #1a0710; background: linear-gradient(90deg,#ff4f9a,#ffb24a); border-radius: 14px;
+      padding: 12px 10px; font: bold 15px "TMW", sans-serif; text-decoration: none; box-shadow: 0 0 24px rgba(255,79,154,.45); }
+    #endCard a.alt { background: linear-gradient(90deg,#4be6e2,#8a7dff); }
+    #rank { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(7,4,12,.72); }
+    #rank.show { display: flex; }
+    #rank .box { width: min(92vw, 380px); max-height: 86dvh; overflow: auto; background: #170d22; border: 1px solid #ff4f9a; border-radius: 16px;
+      padding: 16px 16px 12px; color: #ffebcb; font: 14px/1.5 "TMW", sans-serif; box-shadow: 0 0 40px rgba(255,79,154,.35); }
+    #rank h2 { margin: 0 0 4px; font-size: 18px; text-align: center; }
+    #rank .tabs { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin: 6px 0 10px; }
+    #rank .tabs button { padding: 5px 0; width: 34px; }
+    #rank .tabs button, #rank .act button { background: #24142f; color: #ffebcb; border: 1px solid #3a2448; border-radius: 10px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+    #rank .tabs button.on { background: #ff4f9a; color: #1a0710; border-color: #ff4f9a; font-weight: 700; }
+    #rank .entry { background: #24142f; border-radius: 12px; padding: 10px; margin-bottom: 10px; text-align: center; }
+    #rank .entry .sc { font-size: 30px; font-weight: 800; color: #ffb24a; }
+    #rank .entry input { width: 60%; background: #0f0818; color: #ffebcb; border: 1px solid #3a2448; border-radius: 8px; padding: 7px; font-size: 16px; }
+    #rank .entry button { background: linear-gradient(90deg,#ff4f9a,#ffb24a); color: #1a0710; border: none; border-radius: 10px; padding: 8px 14px; font-weight: 800; font-size: 14px; cursor: pointer; }
+    #rank ol { margin: 0; padding: 0; list-style: none; }
+    #rank li { display: flex; gap: 8px; padding: 5px 8px; border-bottom: 1px solid #2a1836; }
+    #rank li .no { width: 28px; color: #a58fb0; text-align: right; }
+    #rank li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #rank li .pt { color: #ffb24a; font-weight: 700; }
+    #rank li.me { background: rgba(255,79,154,.22); border-radius: 8px; }
+    #rank .msg { text-align: center; color: #a58fb0; font-size: 12px; min-height: 18px; margin: 6px 0; }
+    #rank .act { text-align: center; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div id="frame">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">
+      <div class="glass">🍷</div>
+      <div class="title">One Sho(o)t Bar</div>
+      <div class="bar"><div id="bar-fill"></div></div>
+      <div class="note" id="loading-text">よみこみ中… 0%</div>
+      <div class="note">音が出ます</div>
+    </div>
+  </div>
+  <a id="back" href="../">← 一覧へ</a>
+  <button id="fullscreen" type="button" title="全画面" hidden>
+    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 9V4h5v2H6v3H4zm10-5h6v5h-2V6h-4V4zM4 15h2v3h3v2H4v-5zm14 3v-3h2v5h-6v-2h4z"/></svg>全画面
+  </button>
+  <button id="menuBtn">☰ メニュー<span class="dot"></span></button>
+  <div id="menu">
+    <div class="info" id="stageInfo" style="display:none"></div>
+    <button id="rankBtn">🏆 ランキング</button>
+    <button id="fsMenu" style="display:none">⛶ 全画面にする</button>
+    <button id="likeBtn" style="display:none">👍 このステージにいいね</button>
+    <a id="maker" href="maker/">✏️ ステージを作る</a>
+    <a id="browse" href="maker/#browse">🌐 みんなのステージ</a>
+    <a id="toTitle" href="./" style="display:none">🍷 本編にもどる</a>
+  </div>
+  <div id="endCard">
+    <a href="maker/">✏️ ステージを作ってみる</a>
+    <a class="alt" href="maker/#browse">🌐 みんなのステージを遊ぶ</a>
+  </div>
+  <div id="rank"><div class="box">
+    <h2>🏆 ランキング</h2>
+    <div class="tabs" id="rankTabs"></div>
+    <div class="entry" id="rankEntry">
+      <div>今回のスコア</div>
+      <div class="sc" id="rankScore">0</div>
+      <input id="rankName" maxlength="12" placeholder="なまえ"> <button id="rankSend">登録</button>
+    </div>
+    <div class="msg" id="rankMsg"></div>
+    <ol id="rankList"></ol>
+    <div class="act"><button id="rankClose">閉じる</button></div>
+  </div></div>
+  <script>
+    // ranking board: Unity calls barslideScore(board, score) after a built-in stage, and waits while it's open
+    (function () {
+      var api = "ranking.php", el = function (id) { return document.getElementById(id); };
+      var box = el("rank"), board = "s1", pending = null, myId = null;
+      for (var si = 1; si <= 12; si++) { var tb = document.createElement("button"); tb.dataset.b = "s" + si; tb.textContent = si; el("rankTabs").appendChild(tb); }
+      try { el("rankName").value = localStorage.getItem("barslide-name") || ""; } catch (e) {}
+      function show(b) {
+        board = b;
+        document.querySelectorAll("#rank .tabs button").forEach(function (t) { t.classList.toggle("on", t.dataset.b === b); });
+        el("rankEntry").style.display = pending && pending.board === b ? "" : "none";
+        load();
+      }
+      function render(list) {
+        var ol = el("rankList"); ol.innerHTML = "";
+        if (!list.length) { el("rankMsg").textContent = "まだ誰もいません。一番乗りのチャンス!"; return; }
+        list.forEach(function (e, i) {
+          var li = document.createElement("li"); if (e.id && e.id === myId) li.className = "me";
+          var no = document.createElement("span"); no.className = "no"; no.textContent = (i + 1) + ".";
+          var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = e.n;
+          var pt = document.createElement("span"); pt.className = "pt"; pt.textContent = e.s;
+          li.appendChild(no); li.appendChild(nm); li.appendChild(pt); ol.appendChild(li);
+        });
+      }
+      function load() {
+        el("rankMsg").textContent = "よみこみ中…";
+        fetch(api + "?board=" + board, { cache: "no-store" }).then(function (r) { return r.json(); })
+          .then(function (j) { el("rankMsg").textContent = ""; render(j.top || []); })
+          .catch(function () { el("rankMsg").textContent = "ランキングを読み込めませんでした"; });
+      }
+      function open(b) { box.classList.add("show"); show(b); }
+      function close() { box.classList.remove("show"); }
+      function badge() {
+        el("rankBtn").textContent = pending ? "🏆 ランキング (" + pending.score + "点を登録できます)" : "🏆 ランキング";
+        el("rankBtn").classList.toggle("ready", !!pending);
+        el("menuBtn").classList.toggle("ready", !!pending);
+      }
+      el("rankSend").addEventListener("click", function () {
+        if (!pending) return;
+        var name = el("rankName").value.trim().slice(0, 12);
+        try { localStorage.setItem("barslide-name", name); } catch (e) {}
+        el("rankSend").disabled = true; el("rankMsg").textContent = "送信中…";
+        fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ board: pending.board, name: name, score: pending.score }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            el("rankSend").disabled = false;
+            if (j.error) { el("rankMsg").textContent = j.error === "slow down" ? "少し待ってからもう一度" : "登録できませんでした"; return; }
+            myId = j.id; pending = null; badge(); el("rankEntry").style.display = "none";
+            el("rankMsg").textContent = j.rank ? j.rank + " 位に入りました!" : "登録しました"; render(j.top || []);
+          })
+          .catch(function () { el("rankSend").disabled = false; el("rankMsg").textContent = "登録できませんでした"; });
+      });
+      el("rankName").addEventListener("keydown", function (e) { if (e.key === "Enter") el("rankSend").click(); e.stopPropagation(); });
+      el("rankClose").addEventListener("click", close);
+      box.addEventListener("click", function (e) { if (e.target === box) close(); });
+      document.querySelectorAll("#rank .tabs button").forEach(function (t) { t.addEventListener("click", function () { show(t.dataset.b); }); });
+      el("rankBtn").addEventListener("click", function () { el("menu").classList.remove("show"); el("menuBtn").classList.remove("open"); open(pending ? pending.board : board); });
+      // a finished game only offers its score: the board opens when the player taps the button
+      window.barslideScore = function (b, score) { if (score > 0 && !(pending && pending.board === b && pending.score >= score)) { pending = { board: b, score: score }; el("rankScore").textContent = score; badge(); } };
+      window.barslideRankOpen = function () { return box.classList.contains("show"); };
+      if (/[?&](s|id)=/.test(location.search)) el("rankBtn").style.display = "none";
+    })();
+  </script>
+  <script>
+    // the menu, and stages that aren't the story (from the maker, or みんなのステージ ?id=ABC123)
+    (function () {
+      var el = function (id) { return document.getElementById(id); };
+      var menu = el("menu"), btn = el("menuBtn");
+      function shut() { menu.classList.remove("show"); btn.classList.remove("open"); }
+      btn.addEventListener("click", function (e) { e.stopPropagation(); menu.classList.toggle("show"); btn.classList.toggle("open", menu.classList.contains("show")); });
+      document.addEventListener("pointerdown", function (e) { if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) shut(); });
+      window.barslideEnding = function (show) { el("endCard").classList.toggle("show", show); };
+
+      var mid = location.search.match(/[?&]id=([A-Za-z0-9]+)/), ms = location.search.match(/[?&]s=([^&#]+)/);
+      var sharedId = mid ? mid[1].toUpperCase() : null;
+      if (ms || sharedId) el("toTitle").style.display = "";
+      if (ms && !sharedId) { el("maker").href = "maker/#s=" + ms[1]; el("maker").textContent = "✏️ メーカーに戻る"; }
+      var post = function (body) {
+        return fetch("stages.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+      };
+      window.barslideCustomResult = function (clear) { if (sharedId && clear) post({ act: "clear", id: sharedId }).catch(function () {}); };
+      // a shared stage: fetch its code first, then the game reads it from the address (?s=) like any maker stage
+      window.barslideBeforeStart = function (go) {
+        if (!sharedId) { go(); return; }
+        el("loading-text").textContent = "ステージ " + sharedId + " をよみこみ中…";
+        fetch("stages.php?id=" + sharedId, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+          if (!j.code) throw 0;
+          history.replaceState(null, "", "?id=" + sharedId + "&s=" + j.code);
+          var info = el("stageInfo"); info.style.display = "";
+          info.innerHTML = "みんなのステージ <b></b><br>作った人: <span></span> ・ ID " + sharedId;
+          info.querySelector("b").textContent = "「" + j.name + "」"; info.querySelector("span").textContent = j.author;
+          el("maker").href = "maker/#id=" + sharedId; el("maker").textContent = "✏️ メーカーで中を見る";
+          var like = el("likeBtn"); like.style.display = ""; like.textContent = "👍 このステージにいいね (" + j.likes + ")";
+          like.addEventListener("click", function () {
+            like.disabled = true;
+            post({ act: "like", id: sharedId }).then(function (k) { like.textContent = k.counted ? "👍 いいねしました! (" + k.likes + ")" : "👍 いいね済み (" + k.likes + ")"; }).catch(function () { like.disabled = false; });
+          });
+          post({ act: "play", id: sharedId }).catch(function () {});
+          go();
+        }).catch(function () {
+          el("loading-text").textContent = "ステージ " + sharedId + " が見つかりませんでした。本編を始めます…";
+          history.replaceState(null, "", "./");
+          setTimeout(go, 1800);
+        });
+      };
+    })();
+  </script>
+  <script>
+    (function () {
+      var canvas = document.getElementById("unity-canvas");
+      var stop = function (e) { e.preventDefault(); };
+      canvas.addEventListener("contextmenu", stop);
+      canvas.addEventListener("touchmove", stop, { passive: false });
+      document.addEventListener("gesturestart", stop, { passive: false });
+      document.addEventListener("dblclick", stop, { passive: false });
+      var isMobile = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent);
+
+      // ---- full screen: the button shows for the first minute only, and goes once pressed
+      // (hidden where the browser has none, e.g. iPhone Safari)
+      var fsButton = document.getElementById("fullscreen"), root = document.documentElement;
+      if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+        fsButton.hidden = false;
+        var hideFs = function () { fsButton.classList.add("gone"); setTimeout(function () { fsButton.hidden = true; }, 700); };
+        setTimeout(hideFs, 60000);
+        // the menu can always switch it, after the button has gone
+        var fsMenu = document.getElementById("fsMenu");
+        var inFs = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+        var syncFs = function () { fsMenu.textContent = inFs() ? "⛶ 全画面をやめる" : "⛶ 全画面にする"; };
+        fsMenu.style.display = ""; syncFs();
+        document.addEventListener("fullscreenchange", syncFs);
+        document.addEventListener("webkitfullscreenchange", syncFs);
+        fsMenu.addEventListener("click", function () {
+          try {
+            if (inFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            else { var r = (root.requestFullscreen || root.webkitRequestFullscreen).call(root); if (r && r.catch) r.catch(function () {}); }
+          } catch (err) {}
+          document.getElementById("menu").classList.remove("show"); document.getElementById("menuBtn").classList.remove("open");
+          hideFs(); canvas.focus();
+        });
+        fsButton.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+        fsButton.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var req = root.requestFullscreen || root.webkitRequestFullscreen;
+          try { var r = req.call(root); if (r && r.catch) r.catch(function () {}); } catch (err) {}
+          hideFs();
+          canvas.focus();
+        });
+      }
+
+      var config = {
+        dataUrl: "Build/1b14ec23f5467a3a9e28037c0edfd333.data.unityweb",
+        frameworkUrl: "Build/76e133bddf054bc69aa2df3f065d7a7a.framework.js.unityweb",
+        codeUrl: "Build/8e8faca1f1cbedee30b90c776c41f981.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "One Sho(o)t Bar",
+        productVersion: "1.0",
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2),
+        showBanner: function (msg, type) { if (type === "error") console.error(msg); else console.warn(msg); }
+      };
+      var script = document.createElement("script");
+      script.src = "Build/76c2e60b1571a6516efe9b4651882bb4.loader.js";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (p) {
+          document.getElementById("bar-fill").style.width = Math.round(p * 100) + "%";
+          document.getElementById("loading-text").textContent = "よみこみ中… " + Math.round(p * 100) + "%";
+        }).then(function () {
+          var l = document.getElementById("loading");
+          l.style.opacity = 0;
+          setTimeout(function () { l.remove(); }, 600);
+        }).catch(function (e) {
+          document.getElementById("loading-text").textContent = "読み込めませんでした: " + e;
+        });
+      };
+      (window.barslideBeforeStart || function (go) { go(); })(function () { document.body.appendChild(script); });
+    })();
+  </script>
+</body>
+</html>

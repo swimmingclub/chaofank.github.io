@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ミニゲーム 不定期更新 | chaofank</title>
+  <meta name="description" content="ブラウザですぐ遊べるミニゲーム集。不定期更新。">
+  <link rel="stylesheet" href="hub.css">
+</head>
+<body>
+  <header class="hero">
+    <p class="kicker">chaofank.tech</p>
+    <h1>ミニゲーム <span>不定期更新</span></h1>
+    <p class="lead">ブラウザですぐ遊べる小さなゲームを、作ったときに置いていきます。</p>
+    <p class="count" id="count"></p>
+  </header>
+
+  <main>
+    <section>
+      <h2>代表作</h2>
+      <a class="feature" href="kotatsu/">
+        <div class="feature-art">
+          <img src="img/kotatsu.jpg" alt="回転コタツのプレイ画面" width="960" height="540">
+        </div>
+        <div class="feature-body">
+          <h3>回転コタツ</h3>
+          <p>Unity で作ったこたつのゲーム。ランキングあり。</p>
+          <span class="play">遊ぶ →</span>
+        </div>
+      </a>
+    </section>
+
+    <section>
+      <h2>ミニゲーム一覧</h2>
+      <ol class="grid" id="grid"></ol>
+      <p class="empty" id="empty" hidden>まだありません。Day 1 をお楽しみに。</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>© chaofank</p>
+  </footer>
+
+  <script>
+    // 一覧は games.json から作る (new-game.py が自動で追記する)
+    fetch("games.json", { cache: "no-cache" })
+      .then((r) => r.json())
+      .then(render)
+      .catch(() => render([]));
+
+    function render(games) {
+      const list = games.filter((g) => !g.hidden).sort((a, b) => b.day - a.day);
+      const grid = document.getElementById("grid");
+      document.getElementById("empty").hidden = list.length > 0;
+      const days = list.filter((g) => g.day > 0).length;
+      document.getElementById("count").textContent = days > 0 ? days + " 本公開中" : "準備中";
+
+      for (const g of list) {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.className = "card";
+        a.href = "games/" + g.id + "/";
+
+        const art = document.createElement("div");
+        art.className = "card-art";
+        art.style.setProperty("--hue", (g.day * 47) % 360);
+        const tag = document.createElement("span");
+        tag.className = "day";
+        tag.textContent = g.day > 0 ? "Day " + g.day : "Sample";
+        art.appendChild(tag);
+        if (g.thumb) {
+          const img = document.createElement("img");
+          img.src = "games/" + g.id + "/" + g.thumb;
+          img.alt = "";
+          img.loading = "lazy";
+          art.appendChild(img);
+        }
+
+        const body = document.createElement("div");
+        body.className = "card-body";
+        const h = document.createElement("h3");
+        h.textContent = g.title;
+        const p = document.createElement("p");
+        p.textContent = g.desc || "";
+        const d = document.createElement("time");
+        d.textContent = g.date || "";
+        body.append(h, p, d);
+
+        a.append(art, body);
+        li.appendChild(a);
+        grid.appendChild(li);
+      }
+    }
+  </script>
+</body>
+</html>
